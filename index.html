@@ -636,6 +636,27 @@ document.addEventListener('input', e => {
   $('#submitBtn').textContent = ready ? `${ready}문제 제출하기` : '답을 넣으면 제출할 수 있어요';
 });
 
+// ── 새 버전 확인: 휴대폰에 묵은 화면이 남아 있으면 새로 받아서 바꿈 (적던 것이 있으면 안 바꾸고 다음에) ──
+const writing = () => S.busy || S.book || S.say.trim() || Object.values(S.draft).some(v => String(v).trim()) || [...document.querySelectorAll('input, textarea')].some(x => x.value.trim());
+let newAt = 0;
+async function checkNew() {
+  if (!/^https?:$/.test(location.protocol) || document.hidden || Date.now() - newAt < 5000) return;
+  newAt = Date.now();
+  try {
+    const url = location.pathname + location.search, sec = d => Math.floor(new Date(d) / 1000);
+    const m = (await fetch(url, { method: 'HEAD', cache: 'no-store' })).headers.get('last-modified');
+    if (!m || !(sec(m) > sec(document.lastModified)) || sessionStorage.getItem('hk-new') === m) return;
+    for (let i = 0; i < 30 && S.busy; i++) await new Promise(r => setTimeout(r, 200));   // 로그인·불러오기가 끝난 다음에
+    if (writing()) return;
+    const files = await Promise.all([url, 'config.js', 'hk-grade.js'].map(u => fetch(u, { cache: 'reload' })));
+    if (files.some(r => !r.ok) || writing()) return;
+    sessionStorage.setItem('hk-new', m);
+    location.reload();
+  } catch (e) { /* 인터넷이 끊기면 다음에 */ }
+}
+document.addEventListener('visibilitychange', checkNew);
+window.addEventListener('pageshow', checkNew);
+
 $('#demoBar').hidden = !DEMO;
 if (S.code) enter(S.code); else render();
 </script>
