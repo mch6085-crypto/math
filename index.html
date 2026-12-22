@@ -177,6 +177,7 @@
   .dock { background: var(--bg); }
   .line { width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--ink); font-size: 16px; cursor: pointer; }
   .inst { margin-top: 26px; }
+  .bkbtn { display: flex; gap: 8px; } .tb { color: var(--sub); white-space: nowrap; } .dropb { flex: none; min-height: 40px; padding: 0 16px; margin: -8px 0; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--red); font-size: 15px; cursor: pointer; }
   .inst .linkbtn { padding-left: 0; }
   .how { margin: 14px 0 22px; padding: 0 0 0 22px; font-size: 17px; line-height: 1.7; }
   .how li { margin-bottom: 8px; }
@@ -275,7 +276,8 @@ const Demo = (() => {
     },
     hk_book_toc({ p_book }) { return tocs[p_book] || (tocs[p_book] = [{ k: 'A', n: '1단원', items: nums('A', 1, 30) }]); },
     hk_catalog() { return more.filter(m => !books.some(b => b.id === m.id)); },
-    hk_book_add({ p_book }) { if (!books.some(b => b.id === p_book)) books.push(more.find(m => m.id === p_book)); return books; },
+    hk_book_remove({ p_book }) { const i = books.findIndex(b => b.id === p_book && b.mine); if (i < 0) throw new Error('선생님이 넣은 교재는 뺄 수 없어요. 선생님께 말해 주세요'); books.splice(i, 1); wr.forEach(w => { if (w.book === p_book && w.status === 'new') w.status = 'rejected'; }); return { books, wrongs: wlist() }; },
+    hk_book_add({ p_book }) { if (!books.some(b => b.id === p_book)) books.push({ ...more.find(m => m.id === p_book), mine: true }); return books; },
     hk_note_add({ p_text }) { notes.unshift({ text: p_text, at: new Date().toISOString(), seen: false }); return notes.slice(0, 10); },
     hk_wrong_save({ p_book, p_date, p_refs }) {
       for (let i = wr.length - 1; i >= 0; i--) if (wr[i].book === p_book && wr[i].date === p_date && wr[i].status === 'new' && !p_refs.includes(wr[i].ref)) wr.splice(i, 1);
@@ -426,6 +428,15 @@ function renderCatalog(head) {
   $('#app').innerHTML = head.replace('<h1></h1>', '<h1><button class="linkbtn" data-act="back" type="button" style="font-size:16px;font-weight:400">교재 목록</button></h1>')
     + `<h2 class="bt">교재 추가</h2><input class="txt" id="findIn" type="search" value="${esc(S.find)}" placeholder="교재 이름으로 찾기" autocomplete="off" aria-label="교재 이름으로 찾기"><div id="catBox">${catList()}</div>`;
 }
+// ── 교재 빼기 (직접 넣은 교재만) ──
+async function dropBook(id) {
+  const b = S.home.books.find(x => x.id === id), n = (S.home.wrongs || []).filter(w => w.book === id && w.status === 'new').length;
+  if (!b || !confirm(`'${b.title}'\n이 교재를 뺄까요?${n ? `\n선생님이 아직 안 받은 오답 ${n}개도 같이 빠져요.` : ''}`)) return;
+  S.busy = true;
+  try { const r = await rpc('hk_book_remove', { p_code: S.code, p_book: id }); S.home.books = r.books; S.home.wrongs = r.wrongs; if (!r.books.some(x => x.mine)) S.drop = false; toast('교재를 뺐어요.'); }
+  catch (e) { toast('빼지 못했어요: ' + e.message); }
+  S.busy = false; render();
+}
 // ── 하고 싶은 말 ──
 async function sendSay() {
   const text = S.say.trim(); if (!text) return;
@@ -450,9 +461,10 @@ function renderWrongHome(head, tabs) {
   $('#app').innerHTML = head.replace('<h1></h1>', `<h1><span class="mini">${logoSvg('')}</span></h1>`) + tabs
     + (books.length ? `<h2 class="cap">교재</h2><ul class="alist">${books.map(b => {
         const n = (S.home.wrongs || []).filter(w => w.book === b.id && w.status !== 'rejected').length;
+        if (S.drop) return `<li><div class="aitem"><span class="t"><b>${esc(b.title)}</b></span>${b.mine ? `<button class="dropb" type="button" data-drop="${esc(b.id)}" aria-label="${esc(b.title)} 빼기">빼기</button>` : '<small class="tb">선생님이 넣음</small>'}</div></li>`;
         return `<li><button class="aitem" data-book="${esc(b.id)}" type="button"><span class="t"><b>${esc(b.title)}</b></span>${n ? `<span class="n">오답 ${n}</span>` : ''}</button></li>`;
       }).join('')}</ul>` : `<div class="empty">${can ? '아직 교재가 없어요. 아래에서 쓰는 교재를 추가하세요.' : '아직 등록된 교재가 없어요. 선생님께 말해 주세요.'}</div>`)
-    + (can ? '<button class="line" type="button" data-act="catalog">교재 추가</button>' : '')
+    + (S.drop ? '<button class="line" type="button" data-act="dropEnd">다 뺐어요</button>' : can ? `<div class="bkbtn"><button class="line" type="button" data-act="catalog">교재 추가</button>${books.some(b => b.mine) ? '<button class="line" type="button" data-act="dropStart">교재 빼기</button>' : ''}</div>` : '')
     + (groups.size ? `<section class="hist"><h2>보낸 오답</h2><div class="list">${[...groups.values()].slice(0, 20).map(g => {
         const st = g.some(w => w.status === 'new') ? ['new', '보냄'] : g.some(w => w.status === 'taken') ? ['taken', '확인함'] : ['out2', '뺌'];
         return `<div class="r"><span>${g[0].date.slice(5).split('-').map(Number).join('/')}</span><b>${esc(g[0].title)}</b><small>${st[1]}</small><p>${g.map(w => `<span class="${w.status === 'rejected' ? 'out' : ''}">${esc(w.label)}</span>`).join(', ')}</p></div>`;
@@ -591,6 +603,8 @@ document.addEventListener('click', e => {
   else if (t.dataset.act === 'howBack') { S.how = false; render(); window.scrollTo(0, 0); }
   else if (t.dataset.act === 'ext') location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.origin + location.pathname);
   else if (t.dataset.act === 'catalog') { if (!S.busy) openCatalog(); }
+  else if (t.dataset.drop) { if (!S.busy) dropBook(t.dataset.drop); }
+  else if (t.dataset.act === 'dropStart' || t.dataset.act === 'dropEnd') { S.drop = t.dataset.act === 'dropStart'; render(); }
   else if (t.dataset.add) { if (!S.busy) addBook(t.dataset.add); }
   else if (t.dataset.act === 'sayOpen') { S.sayOpen = true; render(); $('#sayIn').focus(); }
   else if (t.dataset.act === 'sayClose') { S.sayOpen = false; render(); }
@@ -598,7 +612,7 @@ document.addEventListener('click', e => {
   else if (t.dataset.sec) { S.sec = Math.max(0, Math.min(S.toc.length - 1, S.sec + +t.dataset.sec)); render(); }
   else if (t.dataset.day) setDate(t.dataset.day);
   else if (t.dataset.ref) { const r = t.dataset.ref; S.picks.has(r) ? S.picks.delete(r) : S.picks.add(r); render(); }
-  else if (t.dataset.act === 'logout') { if (!leaveOk()) return; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.cat = null; S.say = ''; S.tab = 'wrong'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
+  else if (t.dataset.act === 'logout') { if (!leaveOk()) return; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.cat = null; S.say = ''; S.drop = false; S.tab = 'wrong'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
   else if (t.dataset.act === 'recheck') { S.asked = true; enter(S.code); }
   else if (t.dataset.auth) { S.name = $('#nameIn').value.trim(); S.auth = t.dataset.auth; S.msg = ''; render(); }
   else if (t.dataset.pick) { const no = +t.dataset.pick; S.draft[no] = S.draft[no] === t.dataset.v ? '' : t.dataset.v; render(); }
