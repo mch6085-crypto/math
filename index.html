@@ -143,6 +143,8 @@
   .tabs { gap: 20px; margin: 0; border-bottom: 1px solid var(--line); }
   .tabs button { flex: none; border: 0; border-radius: 0; background: none; padding: 12px 0 10px; color: var(--sub); }
   .tabs button[aria-selected="true"] { background: none; color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
+  .tabs .left { color: var(--red); }
+  .choices { flex-wrap: nowrap; gap: 3px; } .choices button { flex: 0 1 38px; min-width: 0; height: auto; aspect-ratio: 1; }
   .cap { font-size: 14px; font-weight: 400; color: var(--sub); margin: 18px 0 6px; }
   .aitem { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 15px 2px; background: none; }
   .aitem .t b { white-space: normal; font-weight: 600; font-size: 17px; }
@@ -480,7 +482,8 @@ function render() {
   }
   const head = `<header class="top"><h1></h1><span class="who">${esc(S.home.name)}</span>
     <button class="linkbtn" data-act="logout" type="button">나가기</button></header>`;
-  const tabs = S.home.assignments.length ? `<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="wrong" aria-selected="${S.tab === 'wrong'}">오답 기록</button><button type="button" role="tab" data-tab="hw" aria-selected="${S.tab === 'hw'}">숙제</button></div>` : '';
+  const hwLeft = S.home.assignments.filter(a => !a.closed && a.items.some(i => i.status === 'none')).length; // 아직 안 낸 숙제
+  const tabs = S.home.assignments.length ? `<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="wrong" aria-selected="${S.tab === 'wrong'}">오답 기록</button><button type="button" role="tab" data-tab="hw" aria-selected="${S.tab === 'hw'}">숙제${hwLeft ? ` <b class="left">${hwLeft}</b>` : ''}</button></div>` : '';
   if (S.tab === 'wrong' || !S.home.assignments.length) return S.book ? renderBook(head) : S.cat ? renderCatalog(head) : renderWrongHome(head, tabs);
   if (!S.open) {
     const list = S.home.assignments;
