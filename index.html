@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>수학 오답 기록</title>
+<style>
+  :root {
+    --navy: #1C2E5A; --navy-2: #2E4580; --ink: #1d2433; --sub: #5d6678; --line: #dfe3ea;
+    --bg: #f4f6f9; --card: #fff; --ok: #1f7a4d; --ok-bg: #e7f5ee; --no: #b4441f; --no-bg: #fdeee8;
+    --wait: #8a6d10; --wait-bg: #fbf4dc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); }
+  header.top { display: flex; align-items: center; gap: 10px; padding: 6px 0 14px; }
+  header.top h1 { font-size: 20px; margin: 0; flex: 1; letter-spacing: -0.02em; }
+  header.top .who { color: var(--sub); font-size: 14px; }
+  .linkbtn { background: none; border: 0; color: var(--navy-2); padding: 6px 4px; cursor: pointer; font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .login { margin-top: 12vh; text-align: center; }
+  .login h1 { font-size: 24px; margin: 0 0 6px; color: var(--navy); }
+  .login p { color: var(--sub); margin: 0 0 20px; }
+  .login label { display: block; text-align: left; font-size: 14px; color: var(--sub); margin-top: 10px; }
+  .login .txt { margin-top: 4px; padding: 12px; }
+  .login .more { margin-top: 14px; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+  .primary { width: 100%; margin-top: 12px; padding: 14px; border: 0; border-radius: 12px; background: var(--navy);
+    color: #fff; font-weight: 700; cursor: pointer; }
+  .primary:disabled { opacity: .45; cursor: default; }
+  .err { color: var(--no); min-height: 1.5em; margin-top: 10px; font-size: 14px; }
+  .alist { list-style: none; margin: 0; padding: 0; }
+  .aitem { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--card);
+    border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; cursor: pointer; }
+  .aitem .t { flex: 1; min-width: 0; }
+  .aitem .t b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .aitem .t small { color: var(--sub); }
+  .prog { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--sub); text-align: right; }
+  .prog b { color: var(--ok); font-size: 18px; }
+  .bar { height: 4px; border-radius: 2px; background: var(--line); margin-top: 6px; overflow: hidden; width: 72px; }
+  .bar i { display: block; height: 100%; background: var(--ok); }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 1px; }
+  .tag.closed { background: #eceef2; color: var(--sub); }
+  .empty { text-align: center; color: var(--sub); padding: 40px 10px; }
+  .summary { display: flex; gap: 8px; margin-bottom: 12px; }
+  .summary div { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .summary small { color: var(--sub); display: block; font-size: 12px; }
+  .summary b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .help { color: var(--sub); font-size: 13px; margin: 0 2px 12px; }
+  .q { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 10px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .q .no { font-weight: 800; color: var(--navy); font-size: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+  .q.correct { background: var(--ok-bg); border-color: #bfe3cf; }
+  .q.wrong { background: var(--no-bg); border-color: #f3c9b8; }
+  .q.pending { background: var(--wait-bg); border-color: #eedfa5; }
+  .choices { display: flex; gap: 4px; flex-wrap: wrap; }
+  .choices button.was { border-style: dashed; border-color: var(--no); color: var(--no); }
+  .choices button { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff;
+    font-size: 18px; cursor: pointer; padding: 0; }
+  .choices button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .choices button:disabled { cursor: default; }
+  .txt { width: 100%; padding: 9px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; font-size: 17px; }
+  .txt:focus { outline: none; border-color: var(--navy-2); }
+  .txt:disabled { background: transparent; border-color: transparent; padding-left: 0; }
+  .st { font-size: 13px; text-align: right; white-space: nowrap; min-width: 54px; }
+  .st .mark { display: block; font-size: 22px; font-weight: 800; line-height: 1; }
+  .q.correct .mark { color: var(--ok); } .q.wrong .mark { color: var(--no); } .q.pending .mark { color: var(--wait); font-size: 14px; }
+  .st small { color: var(--sub); }
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(244,246,249,.96); border-top: 1px solid var(--line);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .dock .in { max-width: 560px; margin: 0 auto; }
+  .dock .primary { margin: 0; }
+  .toast { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); background: var(--ink); color: #fff;
+    padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 9; max-width: 90vw; }
+  .demo { background: #fff3cd; color: #6b5300; font-size: 13px; text-align: center; padding: 6px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tabs button { flex: 1; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
+  .days { display: flex; gap: 6px; margin-bottom: 12px; align-items: center; }
+  .days button, .days input, .sel { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); min-height: 42px; }
+  .days button { cursor: pointer; }
+  .days button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; }
+  .days input { flex: 1; min-width: 0; }
+  .sel { width: 100%; font: inherit; color: inherit; margin-bottom: 10px; }
+  .quick { display: flex; gap: 6px; margin-bottom: 4px; }
+  .quick button { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 0 16px; cursor: pointer; white-space: nowrap; }
+  .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+  .nums .g { grid-column: 1 / -1; font-size: 13px; color: var(--sub); margin-top: 8px; }
+  .nums button { height: 46px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer;
+    font-variant-numeric: tabular-nums; padding: 0; }
+  .nums button[aria-pressed="true"] { background: var(--no); border-color: var(--no); color: #fff; font-weight: 700; }
+  .nums button:disabled { opacity: .55; cursor: default; }
+  .hist h2 { font-size: 16px; margin: 22px 0 8px; }
+  .hist .card { padding: 12px 14px; }
+  .hist b { display: block; }
+  .hist small { color: var(--sub); }
+  .hist p { margin: 4px 0 0; font-size: 14px; }
+  .hist .out { text-decoration: line-through; color: var(--sub); }
+</style>
+</head>
+<body>
+<div id="demoBar" class="demo" hidden>시험 모드 · 가짜 자료로 동작합니다 (이름 시험학생, 비밀번호 test)</div>
+<main class="wrap" id="app" aria-live="polite"></main>
+<div class="dock" id="dock" hidden><div class="in"><button class="primary" id="submitBtn" type="button">제출하기</button></div></div>
+<script src="hk-grade.js"></script>
+<script src="config.js"></script>
+<script>
+// ── 설정은 config.js에 (Supabase 주소와 anon 공개 키). 비어 있거나 주소 끝이 ?demo면 시험 모드 ──
+const SB_URL = (window.HK_CONFIG || {}).url || '';
+const SB_KEY = (window.HK_CONFIG || {}).key || '';
+
+const DEMO = !SB_URL || /[?&]demo\b/.test(location.search);
+const CODE_KEY = 'hk-student-code';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const S = { code: localStorage.getItem(CODE_KEY) || '', home: null, open: null, draft: {}, busy: false,
+  auth: 'in', name: '', wait: false, offline: '', msg: '',
+  tab: 'wrong', book: null, toc: null, sec: 0, date: '', picks: new Set(), quick: '', quickMsg: '' };
+
+// ── 서버 ──
+async function rpc(fn, args) {
+  if (DEMO) return Demo[fn](args);
+  const r = await fetch(SB_URL.replace(/\/$/, '') + '/rest/v1/rpc/' + fn, {
+    method: 'POST',
+    headers: { apikey: SB_KEY, 'Content-Type': 'application/json', ...(SB_KEY.startsWith('eyJ') ? { Authorization: 'Bearer ' + SB_KEY } : {}) },
+    body: JSON.stringify(args)
+  });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((body && (body.message || body.hint)) || '서버 오류 (' + r.status + ')');
+  return body;
+}
+
+// ── 시험 모드 가짜 서버 (supabase.sql과 같은 규칙) ──
+const Demo = (() => {
+  const items = [
+    { no: 1, kind: 'mc', answer: '3' }, { no: 2, kind: 'mc', answer: '5' }, { no: 3, kind: 'num', answer: '-12' },
+    { no: 4, kind: 'num', answer: '3/4' }, { no: 5, kind: 'mc', answer: '1' }, { no: 6, kind: 'manual', answer: '√3' },
+    { no: 7, kind: 'num', answer: '24' }, { no: 8, kind: 'mc', answer: '2' }
+  ];
+  const A = [
+    { id: 'd1', title: '공통수학2 명제 숙제 (RPM)', date: '2026-11-29', closed: false, items },
+    { id: 'd0', title: '함수 복습 프린트', date: '2026-11-26', closed: true, items: items.slice(0, 4) }
+  ];
+  const nums = (k, a, b, g) => Array.from({ length: b - a + 1 }, (_, i) => [k + (a + i), String(a + i), g || '']);
+  const tocs = {
+    b1: [{ k: 'A', n: '집합', items: nums('A', 1, 40) }, { k: 'B', n: '명제', items: nums('B', 41, 90) }],
+    b2: [{ k: 'A', n: '함수', items: [...nums('A', 1, 12, '유제'), ...nums('X', 1, 20, '유형 확인')] }]
+  };
+  const wr = JSON.parse(sessionStorage.getItem('hk-demo-wr') || '[]');
+  const books = [{ id: 'b1', title: 'RPM 공통수학2 (시험용)' }, { id: 'b2', title: '올림포스 (시험용)' }];
+  const wlist = () => wr.slice().sort((a, b) => b.date.localeCompare(a.date));
+  const subs = JSON.parse(sessionStorage.getItem('hk-demo-subs') || '[]');
+  const save = () => sessionStorage.setItem('hk-demo-subs', JSON.stringify(subs));
+  const state = a => a.items.map(i => {
+    const mine = subs.filter(s => s.a === a.id && s.no === i.no);
+    const last = mine[mine.length - 1];
+    return { no: i.no, kind: i.kind, attempts: mine.length, last: last ? last.r : null,
+      status: !mine.length ? 'none' : mine.some(s => s.c) ? 'correct' : last.c === null ? 'pending' : 'wrong' };
+  });
+  return {
+    hk_login({ p_login, p_pin }) { return p_login.replace(/\s/g, '') === '시험학생' && p_pin === 'test' ? { state: 'ok', code: 'TEST01' } : { state: 'no' }; },
+    hk_signup() { return { code: 'WAIT' }; },
+    hk_student_home({ p_code }) {
+      if (p_code === 'WAIT') return { pending: true };
+      if (p_code !== 'TEST01') return null;
+      return { name: '시험학생', maxAttempts: 3, books, wrongs: wlist(), assignments: A.map(a => ({ ...a, items: state(a) })) };
+    },
+    hk_submit({ p_assignment, p_answers }) {
+      const a = A.find(x => x.id === p_assignment);
+      if (a.closed) throw new Error('마감된 숙제예요');
+      for (const e of p_answers) {
+        const it = a.items.find(i => i.no === e.no), r = String(e.response || '').trim();
+        if (!it || !r) continue;
+        const mine = subs.filter(s => s.a === a.id && s.no === it.no);
+        if (mine.some(s => s.c) || mine.length >= 3) continue;
+        subs.push({ a: a.id, no: it.no, r, c: HKGrade.check(it.kind, it.answer, r) });
+      }
+      save(); return state(a);
+    },
+    hk_book_toc({ p_book }) { return tocs[p_book]; },
+    hk_wrong_save({ p_book, p_date, p_refs }) {
+      for (let i = wr.length - 1; i >= 0; i--) if (wr[i].book === p_book && wr[i].date === p_date && wr[i].status === 'new' && !p_refs.includes(wr[i].ref)) wr.splice(i, 1);
+      for (const s of tocs[p_book]) for (const [ref, no, g] of s.items) {
+        if (!p_refs.includes(ref) || wr.some(w => w.book === p_book && w.date === p_date && w.ref === ref)) continue;
+        wr.push({ book: p_book, title: books.find(b => b.id === p_book).title, ref, label: [s.n, g, no + '번'].filter(Boolean).join(' '), date: p_date, status: 'new' });
+      }
+      sessionStorage.setItem('hk-demo-wr', JSON.stringify(wr)); return wlist();
+    }
+  };
+})();
+
+// ── 화면 ──
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+const counts = items => ({
+  total: items.length,
+  ok: items.filter(i => i.status === 'correct').length,
+  wrong: items.filter(i => i.status === 'wrong').length,
+  wait: items.filter(i => i.status === 'pending').length,
+  none: items.filter(i => i.status === 'none').length
+});
+const fmtDate = d => { const [y, m, dd] = String(d).split('-'); return (+m) + '월 ' + (+dd) + '일'; };
+
+// ── 오답 기록 ──
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const dayAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
+const mine = (book, date) => (S.home.wrongs || []).filter(w => w.book === book && w.date === date);
+const savedRefs = () => new Set(mine(S.book, S.date).filter(w => w.status !== 'rejected').map(w => w.ref));
+const changed = () => { const a = savedRefs(); return a.size !== S.picks.size || [...a].some(r => !S.picks.has(r)); };
+const leaveOk = () => !S.book || !changed() || confirm('아직 저장하지 않은 번호가 있어요. 그냥 나갈까요?');
+
+async function openBook(id) {
+  S.busy = true;
+  try {
+    const toc = await rpc('hk_book_toc', { p_code: S.code, p_book: id });
+    if (!toc || !toc.length) throw new Error('번호표가 아직 없어요');
+    S.book = id; S.toc = toc; S.sec = 0; S.quick = ''; S.quickMsg = ''; S.date = dayAgo(0); S.picks = savedRefs();
+    // 전에 적은 단원이 있으면 그 단원부터
+    const last = (S.home.wrongs || []).find(w => w.book === id);
+    if (last) { const i = toc.findIndex(s => s.items.some(x => x[0] === last.ref)); if (i >= 0) S.sec = i; }
+  } catch (e) { toast('교재를 못 열었어요: ' + e.message); }
+  S.busy = false; render(); window.scrollTo(0, 0);
+}
+function setDate(d) {
+  if (!d || d === S.date) return;
+  if (d > dayAgo(0) || d < dayAgo(30)) { toast('오늘부터 30일 전까지 고를 수 있어요'); return render(); }
+  if (!leaveOk()) return render();
+  S.date = d; S.picks = savedRefs(); render();
+}
+// "132, 135-140" → 지금 단원에서 먼저 찾고, 없으면 교재 전체에서 하나뿐인 번호만
+function quickAdd() {
+  const here = new Map(), all = new Map(), bad = []; let n = 0;
+  S.toc.forEach((s, i) => s.items.forEach(([ref, no]) => {
+    if (i === S.sec) here.set(no, (here.get(no) || []).concat(ref));
+    all.set(no, (all.get(no) || []).concat(ref));
+  }));
+  for (const tok of S.quick.replace(/[~∼–−]/g, '-').split(/[\s,;\/]+/).filter(Boolean)) {
+    const m = tok.match(/^0*(\d{1,4})번?(?:-0*(\d{1,4})번?)?$/);
+    if (!m || (m[2] && (+m[2] < +m[1] || +m[2] - +m[1] > 100))) { bad.push(tok); continue; }
+    for (let k = +m[1]; k <= +(m[2] || m[1]); k++) {
+      const r = here.get(String(k)) || all.get(String(k)) || [];
+      if (r.length === 1) { S.picks.add(r[0]); n++; } else bad.push(r.length ? k + '번(여러 개라 아래에서 누르기)' : k + '번');
+    }
+  }
+  S.quickMsg = (n ? n + '문제를 골랐어요. ' : '') + (bad.length ? '못 찾은 번호: ' + bad.join(', ') : '');
+  S.quick = ''; render();
+}
+async function saveWrong() {
+  S.busy = true; render();
+  try {
+    S.home.wrongs = await rpc('hk_wrong_save', { p_code: S.code, p_book: S.book, p_date: S.date, p_refs: [...S.picks] });
+    S.picks = savedRefs(); S.quickMsg = '';
+    toast('저장했어요. 선생님께 전달돼요.');
+  } catch (e) { toast('저장이 안 됐어요: ' + e.message); }
+  S.busy = false; render();
+}
+function renderBook(head) {
+  const b = S.home.books.find(x => x.id === S.book), s = S.toc[S.sec], t = dayAgo(0), y = dayAgo(1);
+  const locked = new Set(mine(S.book, S.date).filter(w => w.status === 'taken').map(w => w.ref));
+  let g = '';
+  const grid = s.items.map(([ref, no, gr]) => {
+    const h = (gr || '') !== g ? `<div class="g">${esc(gr)}</div>` : ''; g = gr || '';
+    return h + `<button type="button" data-ref="${esc(ref)}" aria-pressed="${S.picks.has(ref)}" ${locked.has(ref) ? 'disabled title="선생님이 받은 문제"' : ''}>${esc(no)}</button>`;
+  }).join('');
+  const inSec = i => S.toc[i].items.filter(x => S.picks.has(x[0])).length;
+  $('#app').innerHTML = head.replace('<h1></h1>', '<h1><button class="linkbtn" data-act="back" type="button" style="font-size:16px">← 교재</button></h1>')
+    + `<h2 style="font-size:19px;margin:0 0 10px">${esc(b.title)}</h2>
+    <div class="days"><button type="button" data-day="${t}" aria-pressed="${S.date === t}">오늘</button><button type="button" data-day="${y}" aria-pressed="${S.date === y}">어제</button>
+      <input type="date" id="dayIn" value="${S.date}" min="${dayAgo(30)}" max="${t}" aria-label="푼 날짜"></div>
+    <select class="sel" id="secIn" aria-label="단원">${S.toc.map((c, i) => `<option value="${i}" ${i === S.sec ? 'selected' : ''}>${esc(c.n || c.k)}${inSec(i) ? ' · ' + inSec(i) + '문제' : ''}</option>`).join('')}</select>
+    <form class="quick" id="quickForm"><input class="txt" id="quickIn" value="${esc(S.quick)}" placeholder="번호로 넣기 예: 12, 15-18" autocomplete="off" aria-label="틀린 번호 입력"><button>넣기</button></form>
+    <p class="help" role="status">${esc(S.quickMsg) || '틀린 번호를 누르세요. 다시 누르면 빠져요.'}</p>
+    <div class="nums">${grid}</div>`;
+  $('#quickForm').onsubmit = e => { e.preventDefault(); quickAdd(); };
+  $('#dock').hidden = false;
+  const c = changed();
+  $('#submitBtn').disabled = !c || S.busy;
+  $('#submitBtn').textContent = S.busy ? '저장 중…' : c ? (S.picks.size ? `틀린 문제 ${S.picks.size}개 저장하기` : '비운 채로 저장하기') : S.picks.size ? `저장됨 · ${S.picks.size}문제` : '틀린 번호를 눌러 주세요';
+}
+function renderWrongHome(head, tabs) {
+  const books = S.home.books || [], groups = new Map();
+  (S.home.wrongs || []).forEach(w => { const k = w.date + '|' + w.book; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); });
+  $('#app').innerHTML = head.replace('<h1></h1>', '<h1>오답 기록</h1>') + tabs
+    + (books.length ? `<p class="help">틀린 문제가 있는 교재를 고르세요</p><ul class="alist">${books.map(b => {
+        const n = (S.home.wrongs || []).filter(w => w.book === b.id && w.status !== 'rejected').length;
+        return `<li><button class="aitem" data-book="${esc(b.id)}" type="button"><span class="t"><b>${esc(b.title)}</b><small>${n ? '최근 두 달 ' + n + '문제 기록' : '아직 기록 없음'}</small></span></button></li>`;
+      }).join('')}</ul>` : '<div class="empty">아직 등록된 교재가 없어요. 선생님께 말해 주세요.</div>')
+    + (groups.size ? `<section class="hist"><h2>내가 적은 오답</h2>${[...groups.values()].slice(0, 20).map(g => {
+        const st = g.some(w => w.status === 'new') ? '보냄' : g.some(w => w.status === 'taken') ? '선생님이 받음' : '선생님이 뺌';
+        return `<div class="card"><b>${esc(g[0].title)}</b><small>${fmtDate(g[0].date)} · ${st}</small><p>${g.map(w => `<span class="${w.status === 'rejected' ? 'out' : ''}">${esc(w.label)}</span>`).join(', ')}</p></div>`;
+      }).join('')}</section>` : '');
+}
+
+function render() {
+  const app = $('#app'); $('#dock').hidden = true;
+  if (!S.home) {
+    if (S.offline || S.wait) {
+      app.innerHTML = `<section class="login"><h1>${S.wait ? '승인을 기다리고 있어요' : '연결이 안 돼요'}</h1>
+        <p>${S.wait ? '선생님이 승인하면 이 휴대폰에서 바로 들어가져요.' : esc(S.offline)}</p>
+        <button class="primary" type="button" data-act="recheck" ${S.busy ? 'disabled' : ''}>${S.busy ? '확인 중…' : '다시 확인하기'}</button>
+        <div class="more"><button class="linkbtn" type="button" data-act="logout">${S.wait ? '로그인 화면으로' : '다른 이름으로 들어가기'}</button></div></section>`;
+      return;
+    }
+    const up = S.auth !== 'in', again = S.auth === 'again';
+    app.innerHTML = `<section class="login">
+      <h1>${again ? '비밀번호 다시 정하기' : up ? '처음 왔어요' : '수학 오답 기록'}</h1>
+      <p>${again ? '전에 쓰던 이름과 새 비밀번호를 적으면 선생님이 다시 승인해 줘요.' : up ? '이름과 비밀번호를 정하면 선생님이 승인해 줘요.' : '내가 정한 이름과 비밀번호를 넣으세요'}</p>
+      <form id="loginForm"><label>이름<input class="txt" id="nameIn" maxlength="20" autocomplete="username" spellcheck="false" required value="${esc(S.name)}"></label>
+      <label>${up ? '새 비밀번호 (4자 이상)' : '비밀번호'}<input class="txt" id="pinIn" type="password" maxlength="20" autocomplete="${up ? 'new-password' : 'current-password'}" required></label>
+      ${up ? '<label>비밀번호 한 번 더<input class="txt" id="pin2In" type="password" maxlength="20" autocomplete="new-password" required></label>' : ''}
+      <button class="primary" id="loginBtn" ${S.busy ? 'disabled' : ''}>${S.busy ? '확인 중…' : up ? '승인 신청하기' : '들어가기'}</button></form>
+      <div class="err" id="err" role="alert">${esc(S.msg)}</div>
+      ${up ? '<p style="font-size:13px;margin:8px 0 0">다른 곳에서 쓰는 비밀번호는 쓰지 마세요.</p>' : ''}
+      <div class="more">${up ? '<button class="linkbtn" type="button" data-auth="in">이미 가입했어요</button>' : '<button class="linkbtn" type="button" data-auth="up">처음 왔어요</button><button class="linkbtn" type="button" data-auth="again">비밀번호를 까먹었어요</button>'}</div></section>`;
+    $('#loginForm').onsubmit = e => { e.preventDefault(); auth($('#nameIn').value.trim(), $('#pinIn').value, up ? $('#pin2In').value : null); };
+    return;
+  }
+  const head = `<header class="top"><h1></h1><span class="who">${esc(S.home.name)}</span>
+    <button class="linkbtn" data-act="logout" type="button">나가기</button></header>`;
+  const tabs = S.home.assignments.length ? `<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="wrong" aria-selected="${S.tab === 'wrong'}">오답 기록</button><button type="button" role="tab" data-tab="hw" aria-selected="${S.tab === 'hw'}">숙제</button></div>` : '';
+  if (S.tab === 'wrong' || !S.home.assignments.length) return S.book ? renderBook(head) : renderWrongHome(head, tabs);
+  if (!S.open) {
+    const list = S.home.assignments;
+    app.innerHTML = head.replace('<h1></h1>', '<h1>내 숙제</h1>') + tabs + (list.length ? `<ul class="alist">${list.map(a => {
+      const c = counts(a.items), pct = c.total ? Math.round(c.ok / c.total * 100) : 0;
+      return `<li><button class="aitem" data-open="${esc(a.id)}" type="button"><span class="t"><b>${esc(a.title)}</b>
+        <small>${fmtDate(a.date)} · ${c.total}문제${a.closed ? '<span class="tag closed">마감</span>' : ''}${c.none && !a.closed ? ` · 안 낸 문제 ${c.none}` : ''}</small></span>
+        <span class="prog"><b>${c.ok}</b> / ${c.total}<span class="bar"><i style="width:${pct}%"></i></span></span></button></li>`;
+    }).join('')}</ul>` : '<div class="empty">아직 받은 숙제가 없어요</div>');
+    return;
+  }
+  const a = S.home.assignments.find(x => x.id === S.open);
+  if (!a) { S.open = null; return render(); }
+  const c = counts(a.items), max = S.home.maxAttempts || 3;
+  const open = i => !a.closed && i.status !== 'correct' && i.status !== 'pending' && i.attempts < max;
+  const rows = a.items.map(i => {
+    const can = open(i), d = S.draft[i.no] ?? '';
+    const shown = can ? d : (i.last ?? '');
+    let input;
+    if (i.kind === 'mc') {
+      const cur = can ? d : (i.last ?? '');
+      input = `<div class="choices" role="group" aria-label="${i.no}번 보기">${[1, 2, 3, 4, 5].map(n => {
+        const mark = '①②③④⑤'[n - 1];
+        const on = String(cur) === String(n) || cur === mark;
+        const was = can && !on && i.status === 'wrong' && HKGrade.mc(i.last) === n;
+        return `<button type="button" class="${was ? 'was' : ''}" data-pick="${i.no}" data-v="${n}" aria-pressed="${on}" ${can ? '' : 'disabled'} aria-label="${i.no}번 문제 ${n}번 보기${was ? ' (지난번 고른 답)' : ''}">${mark}</button>`;
+      }).join('')}</div>`;
+    } else {
+      input = `<input class="txt" data-in="${i.no}" value="${esc(shown)}" ${can ? '' : 'disabled'} autocomplete="off"
+        inputmode="text" placeholder="${i.status === 'wrong' && i.last ? '지난 답 ' + esc(i.last) + ' (틀림)' : i.kind === 'manual' ? '답 (선생님이 확인)' : '예: 12, -3, 3/4'}" aria-label="${i.no}번 답">`;
+    }
+    const left = max - i.attempts;
+    const st = i.status === 'correct' ? `<span class="mark">○</span><small>정답</small>`
+      : i.status === 'wrong' ? `<span class="mark">×</span><small>${left > 0 && !a.closed ? '다시 ' + left + '번' : '끝'}</small>`
+      : i.status === 'pending' ? `<span class="mark">확인 중</span><small>선생님</small>` : '';
+    return `<div class="q ${i.status}"><span class="no">${i.no}</span>${input}<span class="st">${st}</span></div>`;
+  }).join('');
+  app.innerHTML = head.replace('<h1></h1>', `<h1><button class="linkbtn" data-act="back" type="button" style="font-size:16px">← 목록</button></h1>`)
+    + `<h2 style="font-size:19px;margin:0 0 10px">${esc(a.title)}</h2>
+    <div class="summary"><div><small>정답</small><b style="color:var(--ok)">${c.ok}</b></div><div><small>틀림</small><b style="color:var(--no)">${c.wrong}</b></div>
+    <div><small>안 냄</small><b>${c.none}</b></div>${c.wait ? `<div><small>확인 중</small><b style="color:var(--wait)">${c.wait}</b></div>` : ''}</div>
+    <p class="help">${a.closed ? '마감된 숙제예요. 결과만 볼 수 있어요.' : `종이 문제지를 보고 번호마다 답을 넣으세요. 틀린 문제는 ${max}번까지 낼 수 있어요. 분수는 3/4처럼 쓰세요.`}</p>${rows}`;
+  const waiting = a.items.filter(open).length;
+  if (waiting) {
+    $('#dock').hidden = false;
+    const ready = a.items.filter(i => open(i) && String(S.draft[i.no] ?? '').trim()).length;
+    $('#submitBtn').disabled = !ready || S.busy;
+    $('#submitBtn').textContent = S.busy ? '채점 중…' : ready ? `${ready}문제 제출하기` : '답을 넣으면 제출할 수 있어요';
+  }
+}
+
+// 이름·비밀번호로 들어가기(pin2가 null) 또는 가입 신청
+async function auth(name, pin, pin2) {
+  S.name = name; S.msg = '';
+  if (pin2 !== null && pin !== pin2) { S.msg = '비밀번호 두 개가 서로 달라요'; return render(); }
+  S.busy = true; render();
+  try {
+    const r = await rpc(pin2 === null ? 'hk_login' : 'hk_signup', { p_login: name, p_pin: pin });
+    if (r.code) { S.busy = false; localStorage.setItem(CODE_KEY, r.code); return enter(r.code); }
+    S.msg = r.state === 'locked' ? '여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해 주세요.' : r.state === 'pending' ? '아직 승인 전이거나 비밀번호가 달라요. 선생님께 승인해 달라고 말해 주세요.' : '이름이나 비밀번호가 맞지 않아요.';
+  } catch (e) { S.msg = e.message === 'Failed to fetch' ? '인터넷 연결을 확인해 주세요' : e.message; }
+  S.busy = false; render();
+}
+// 휴대폰이 기억하는 열쇠로 들어가기. 연결이 안 될 때는 열쇠를 지우지 않음
+async function enter(code) {
+  S.code = code; S.busy = true; if (S.wait || S.offline) render();
+  try {
+    const home = await rpc('hk_student_home', { p_code: code });
+    S.offline = ''; S.wait = !!(home && home.pending);
+    if (home && !home.pending) S.home = home;
+    else if (!home) { localStorage.removeItem(CODE_KEY); S.code = ''; S.msg = '다시 로그인해 주세요. 안 되면 선생님께 말해 주세요.'; }
+    else if (S.asked) toast('아직 승인 전이에요');
+  } catch (e) { S.offline = '인터넷 연결을 확인하고 다시 눌러 주세요.'; }
+  S.busy = false; S.asked = false; render();
+}
+
+async function submit() {
+  const a = S.home.assignments.find(x => x.id === S.open);
+  const answers = a.items.map(i => ({ no: i.no, response: String(S.draft[i.no] ?? '').trim() })).filter(x => x.response);
+  if (!answers.length) return;
+  S.busy = true; render();
+  try {
+    const items = await rpc('hk_submit', { p_code: S.code, p_assignment: a.id, p_answers: answers });
+    a.items = items; S.draft = {};
+    const sent = new Set(answers.map(x => x.no)), got = items.filter(i => sent.has(i.no));
+    const ok = got.filter(i => i.status === 'correct').length, no = got.filter(i => i.status === 'wrong').length,
+      wait = got.filter(i => i.status === 'pending').length;
+    toast(`정답 ${ok}${no ? ` · 틀림 ${no}` : ''}${wait ? ` · 선생님 확인 ${wait}` : ''}`);
+  } catch (e) { toast('제출이 안 됐어요: ' + e.message); }
+  S.busy = false; render(); window.scrollTo(0, 0);
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.open) { S.open = t.dataset.open; S.draft = {}; render(); window.scrollTo(0, 0); }
+  else if (t.dataset.act === 'back') { if (S.book) { if (!leaveOk()) return; S.book = null; } S.open = null; render(); window.scrollTo(0, 0); }
+  else if (t.dataset.tab) { S.tab = t.dataset.tab; S.open = null; render(); }
+  else if (t.dataset.book) { if (!S.busy) openBook(t.dataset.book); }
+  else if (t.dataset.day) setDate(t.dataset.day);
+  else if (t.dataset.ref) { const r = t.dataset.ref; S.picks.has(r) ? S.picks.delete(r) : S.picks.add(r); render(); }
+  else if (t.dataset.act === 'logout') { if (!leaveOk()) return; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.tab = 'wrong'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
+  else if (t.dataset.act === 'recheck') { S.asked = true; enter(S.code); }
+  else if (t.dataset.auth) { S.name = $('#nameIn').value.trim(); S.auth = t.dataset.auth; S.msg = ''; render(); }
+  else if (t.dataset.pick) { const no = +t.dataset.pick; S.draft[no] = S.draft[no] === t.dataset.v ? '' : t.dataset.v; render(); }
+  else if (t.id === 'submitBtn') S.book ? saveWrong() : submit();
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'dayIn') setDate(e.target.value);
+  else if (e.target.id === 'secIn') { S.sec = +e.target.value; render(); }
+});
+window.addEventListener('beforeunload', e => { if (S.home && S.book && changed()) e.preventDefault(); });
+document.addEventListener('input', e => {
+  if (e.target.id === 'quickIn') { S.quick = e.target.value; return; }
+  const no = e.target.dataset && e.target.dataset.in; if (!no) return;
+  S.draft[no] = e.target.value;
+  const a = S.home.assignments.find(x => x.id === S.open);
+  const max = S.home.maxAttempts || 3;
+  const ready = a.items.filter(i => !a.closed && i.status !== 'correct' && i.status !== 'pending' && i.attempts < max && String(S.draft[i.no] ?? '').trim()).length;
+  $('#submitBtn').disabled = !ready;
+  $('#submitBtn').textContent = ready ? `${ready}문제 제출하기` : '답을 넣으면 제출할 수 있어요';
+});
+
+$('#demoBar').hidden = !DEMO;
+if (S.code) enter(S.code); else render();
+</script>
+</body>
+</html>
