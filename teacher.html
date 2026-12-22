@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>가입 승인</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="가입 승인">
+<meta name="color-scheme" content="light dark">
+<style>
+  :root { --ink: #222; --sub: #666; --line: #d0d0d0; --edge: #aaa; --bg: #fff; --red: #d0021b; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #eee; --sub: #a6a6a6; --line: #3d3d3d; --edge: #666; --bg: #1b1b1b; --red: #ff7180; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--ink); word-break: keep-all;
+    font: 16px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 18px 20px calc(40px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 20px; margin: 0; padding-bottom: 10px; border-bottom: 2px solid var(--ink); display: flex; justify-content: space-between; align-items: baseline; }
+  h1 small { font-size: 14px; font-weight: 400; color: var(--sub); }
+  button, input { font: inherit; color: inherit; border-radius: 3px; }
+  button { min-height: 46px; padding: 0 18px; border: 1px solid var(--edge); background: var(--bg); cursor: pointer; }
+  button.go { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  input { width: 100%; height: 56px; margin: 8px 0 12px; border: 1px solid var(--edge); background: var(--bg); font-size: 26px; letter-spacing: .3em; text-align: center; }
+  form button { width: 100%; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 16px 2px; border-bottom: 1px solid var(--line); }
+  li b { font-size: 18px; } li small, .sub { color: var(--sub); font-size: 14px; }
+  .row { display: flex; gap: 8px; margin-top: 10px; } .row .go { flex: 1; }
+  .empty { padding: 44px 0; text-align: center; color: var(--sub); }
+  .msg { min-height: 1.5em; margin: 12px 0 0; font-size: 15px; } .bad { color: var(--red); }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="config.js"></script>
+<script>
+// 선생님 휴대폰용 가입 승인. 앱에서 만든 6자리 번호로 한 번 연결하면, 이 휴대폰은 가입 신청 보기·승인·거절만 할 수 있음
+const C = window.HK_CONFIG || {}, KEY = 'hk-approve-phone', $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const S = { token: localStorage.getItem(KEY) || '', list: null, msg: '', bad: false, busy: false };
+async function rpc(fn, args) {
+  const k = C.key || '', r = await fetch((C.url || '').replace(/\/$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST',
+    headers: { apikey: k, 'Content-Type': 'application/json', ...(k.startsWith('eyJ') ? { Authorization: 'Bearer ' + k } : {}) }, body: JSON.stringify(args) });
+  const b = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((b && b.message) || '서버 오류 (' + r.status + ')');
+  return b;
+}
+const say = (m, bad = false) => { S.msg = m; S.bad = bad; };
+const msg = () => `<p class="msg${S.bad ? ' bad' : ''}" role="status">${esc(S.msg)}</p>`;
+const when = t => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function render() {
+  const off = S.busy ? 'disabled' : '';
+  if (!S.token) {
+    $('#app').innerHTML = `<h1>가입 승인</h1><form id="pair" style="margin-top:22px"><label for="code">학원학생부 앱에 나온 6자리 번호</label>
+      <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" required><button class="go" ${off}>이 휴대폰 연결하기</button></form>
+      <p class="sub">번호는 컴퓨터 앱의 오답노트 → 학생 오답 받기 → 맨 아래 ‘휴대폰으로 가입 승인’에서 만들어요.</p>${msg()}`;
+    return;
+  }
+  $('#app').innerHTML = `<h1>가입 승인 <small>${S.list ? S.list.length + '명 기다림' : ''}</small></h1>` + (!S.list ? '<div class="empty">불러오는 중…</div>'
+    : !S.list.length ? '<div class="empty">기다리는 신청이 없어요.</div>'
+    : '<ul>' + S.list.map(j => `<li><b>${esc(j.login)}</b> <small>${esc(when(j.at))}</small>${j.again ? '<br><small>이미 가입한 이름이에요. 승인하면 비밀번호가 새것으로 바뀌어요. 본인이 맞는지 꼭 확인하세요.</small>' : ''}
+      <div class="row"><button class="go" data-ok="${j.id}" ${off}>승인</button><button data-no="${j.id}" ${off}>거절</button></div></li>`).join('') + '</ul>') + msg();
+}
+async function load(quiet) {
+  if (!S.token || S.busy) return;
+  try { const l = await rpc('hk_p_joins', { p_token: S.token }); if (S.busy) return;
+    if (!l) { localStorage.removeItem(KEY); S.token = ''; S.list = null; say('이 휴대폰 연결이 끊겼어요. 새 번호로 다시 연결해 주세요.', true); }
+    else { const same = quiet && JSON.stringify(l) === JSON.stringify(S.list); S.list = l; if (same && !S.bad) return; if (S.bad) say(''); } }
+  catch (e) { say('불러오지 못했어요: ' + e.message, true); S.list = S.list || []; }
+  render();
+}
+async function act(fn, id, done) {
+  S.busy = true; render();
+  try { const r = await rpc(fn, { p_token: S.token, p_join: id }); say(r ? done : '이미 처리한 신청이에요.'); S.list = S.list.filter(j => j.id !== id); }
+  catch (e) { say(e.message, true); }
+  S.busy = false; render(); if (!S.bad) load(true);
+}
+document.addEventListener('submit', async e => {
+  e.preventDefault(); if (S.busy) return; const code = $('#code').value.trim();
+  S.busy = true; say(''); render();
+  try { const r = await rpc('hk_p_pair', { p_code: code });
+    if (r.token) { S.token = r.token; localStorage.setItem(KEY, r.token); say('연결했어요. 이 화면을 즐겨찾기나 홈 화면에 넣어 두세요.'); }
+    else say('번호가 맞지 않거나 시간이 지났어요. 앱에서 새 번호를 만들어 주세요.', true); }
+  catch (e2) { say('연결하지 못했어요: ' + e2.message, true); }
+  S.busy = false; render(); load(true);
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t || S.busy) return;
+  const id = +(t.dataset.ok || t.dataset.no), j = id && S.list.find(x => x.id === id); if (!j) return;
+  if (t.dataset.ok) { if (!j.again || confirm(`'${j.login}' 비밀번호를 새것으로 바꿀까요?`)) act('hk_p_join_ok', id, j.login + ' 학생을 승인했어요.'); }
+  else if (confirm(`'${j.login}' 신청을 거절할까요?`)) act('hk_p_join_no', id, '거절했어요.');
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(true); });
+setInterval(() => { if (!document.hidden) load(true); }, 10000);
+render(); load();
+</script>
+</body>
+</html>
