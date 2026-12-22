@@ -157,6 +157,16 @@
     background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 42'%3E%3Cpath fill='%23e5485d' d='M24 41C10 31 1 23 1 13 1 6 6 1 12.500 1 17 1 21.500 3.500 24 8 26.500 3.500 31 1 35.500 1 42 1 47 6 47 13 47 23 38 31 24 41z'/%3E%3C/svg%3E") center 55% / 46px 40px no-repeat; }
   @media (min-width: 520px) { .nums { grid-template-columns: repeat(10, 1fr); } }
   .dock { background: #fff; }
+  .line { width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid #aaa; border-radius: 3px; background: #fff; color: #222; font-size: 16px; cursor: pointer; }
+  .say { margin-top: 34px; }
+  .say textarea { display: block; width: 100%; box-sizing: border-box; min-height: 84px; padding: 10px 12px; border: 1px solid #aaa; border-radius: 3px; font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
+  .say textarea:focus { outline: none; border-color: #222; box-shadow: inset 0 0 0 1px #222; }
+  .say .line { margin-top: 8px; }
+  .say .line:disabled { color: #999; border-color: #ddd; }
+  .say ul { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--line); }
+  .say li { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; padding: 11px 2px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .say li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .say li small { color: var(--sub); }
 </style>
 </head>
 <body>
@@ -176,7 +186,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const S = { code: localStorage.getItem(CODE_KEY) || '', home: null, open: null, draft: {}, busy: false,
   auth: 'in', name: '', wait: false, offline: '', msg: '',
-  tab: 'wrong', book: null, toc: null, sec: 0, date: '', picks: new Set(), quick: '', quickMsg: '' };
+  tab: 'wrong', book: null, toc: null, sec: 0, date: '', picks: new Set(), quick: '', quickMsg: '', cat: null, find: '', say: '' };
 
 // ── 서버 ──
 async function rpc(fn, args) {
@@ -209,6 +219,8 @@ const Demo = (() => {
   };
   const wr = JSON.parse(sessionStorage.getItem('hk-demo-wr') || '[]');
   const books = [{ id: 'b1', title: 'RPM 공통수학2 (시험용)' }, { id: 'b2', title: '올림포스 (시험용)' }];
+  const more = [['c1', '개념원리 대수'], ['c2', '쎈 공통수학1'], ['c3', 'RPM 미적분1'], ['c4', '블랙라벨 중3-2'], ['c5', '미래엔 기하 교과서'], ['c6', '개념원리 확률과 통계'], ['c7', '수능특강 수학1 (2027)'], ['c8', '올림포스 고난도 공통수학2']].map(([id, title]) => ({ id, title }));
+  const notes = [];
   const wlist = () => wr.slice().sort((a, b) => b.date.localeCompare(a.date));
   const subs = JSON.parse(sessionStorage.getItem('hk-demo-subs') || '[]');
   const save = () => sessionStorage.setItem('hk-demo-subs', JSON.stringify(subs));
@@ -224,7 +236,7 @@ const Demo = (() => {
     hk_student_home({ p_code }) {
       if (p_code === 'WAIT') return { pending: true };
       if (p_code !== 'TEST01') return null;
-      return { name: '시험학생', maxAttempts: 3, books, wrongs: wlist(), assignments: A.map(a => ({ ...a, items: state(a) })) };
+      return { name: '시험학생', maxAttempts: 3, books, notes, wrongs: wlist(), assignments: A.map(a => ({ ...a, items: state(a) })) };
     },
     hk_submit({ p_assignment, p_answers }) {
       const a = A.find(x => x.id === p_assignment);
@@ -238,7 +250,10 @@ const Demo = (() => {
       }
       save(); return state(a);
     },
-    hk_book_toc({ p_book }) { return tocs[p_book]; },
+    hk_book_toc({ p_book }) { return tocs[p_book] || (tocs[p_book] = [{ k: 'A', n: '1단원', items: nums('A', 1, 30) }]); },
+    hk_catalog() { return more.filter(m => !books.some(b => b.id === m.id)); },
+    hk_book_add({ p_book }) { if (!books.some(b => b.id === p_book)) books.push(more.find(m => m.id === p_book)); return books; },
+    hk_note_add({ p_text }) { notes.unshift({ text: p_text, at: new Date().toISOString(), seen: false }); return notes.slice(0, 10); },
     hk_wrong_save({ p_book, p_date, p_refs }) {
       for (let i = wr.length - 1; i >= 0; i--) if (wr[i].book === p_book && wr[i].date === p_date && wr[i].status === 'new' && !p_refs.includes(wr[i].ref)) wr.splice(i, 1);
       for (const s of tocs[p_book]) for (const [ref, no, g] of s.items) {
@@ -342,18 +357,62 @@ function renderBook(head) {
   $('#submitBtn').disabled = !c || S.busy;
   $('#submitBtn').textContent = S.busy ? '저장 중…' : c ? (S.picks.size ? `틀린 문제 ${S.picks.size}개 저장하기` : '비운 채로 저장하기') : S.picks.size ? `저장됨 · ${S.picks.size}문제` : '틀린 번호를 눌러 주세요';
 }
+// ── 교재 추가 ──
+const SUBJ = [['공통수학1', /공통수학1/], ['공통수학2', /공통수학2/], ['대수', /대수|수학1/], ['미적분1', /미적분1|수학2/], ['미적분2', /미적분2/], ['확률과 통계', /확률과 통계/], ['기하', /기하/], ['중3', /중3/], ['중2', /중2/]];
+const subjOf = s => (SUBJ.find(x => x[1].test(s)) || ['그 밖의 교재'])[0];
+async function openCatalog() {
+  S.busy = true;
+  try { S.cat = await rpc('hk_catalog', { p_code: S.code }); S.find = ''; }
+  catch (e) { toast('교재 목록을 못 불러왔어요: ' + e.message); }
+  S.busy = false; render(); window.scrollTo(0, 0);
+}
+async function addBook(id) {
+  const b = S.cat.find(x => x.id === id);
+  if (!b || !confirm(`'${b.title}'\n이 교재를 추가할까요?`)) return;
+  S.busy = true;
+  try { S.home.books = await rpc('hk_book_add', { p_code: S.code, p_book: id }); S.cat = null; toast('교재를 추가했어요.'); }
+  catch (e) { S.busy = false; return toast('추가가 안 됐어요: ' + e.message); }
+  S.busy = false; await openBook(id);
+}
+function catList() {
+  const q = S.find.replace(/\s/g, '').toLowerCase(), hit = S.cat.filter(b => b.title.replace(/\s/g, '').toLowerCase().includes(q));
+  const names = SUBJ.map(x => x[0]).concat('그 밖의 교재');
+  return names.map(n => [n, hit.filter(b => subjOf(b.title) === n)]).filter(x => x[1].length)
+    .map(([n, l]) => `<h2 class="cap">${n}</h2><ul class="alist">${l.map(b => `<li><button class="aitem" data-add="${esc(b.id)}" type="button"><span class="t"><b>${esc(b.title)}</b></span></button></li>`).join('')}</ul>`).join('')
+    || `<div class="empty">${S.cat.length ? '찾는 교재가 없어요. 선생님께 말해 주세요.' : '더 추가할 교재가 없어요.'}</div>`;
+}
+function renderCatalog(head) {
+  $('#app').innerHTML = head.replace('<h1></h1>', '<h1><button class="linkbtn" data-act="back" type="button" style="font-size:16px;font-weight:400">교재 목록</button></h1>')
+    + `<h2 class="bt">교재 추가</h2><input class="txt" id="findIn" type="search" value="${esc(S.find)}" placeholder="교재 이름으로 찾기" autocomplete="off" aria-label="교재 이름으로 찾기"><div id="catBox">${catList()}</div>`;
+}
+// ── 하고 싶은 말 ──
+async function sendSay() {
+  const text = S.say.trim(); if (!text) return;
+  S.busy = true; $('#sayBtn').disabled = true;
+  try { S.home.notes = await rpc('hk_note_add', { p_code: S.code, p_text: text }); S.say = ''; toast('선생님께 보냈어요.'); }
+  catch (e) { toast('보내지 못했어요: ' + e.message); }
+  S.busy = false; render();
+}
+const sayBox = () => !S.home.notes ? '' : `<section class="say"><h2 class="cap">선생님께 하고 싶은 말</h2>
+    <textarea id="sayIn" maxlength="300" placeholder="예: 인수분해 문제 더 풀고 싶어요" aria-label="선생님께 하고 싶은 말">${esc(S.say)}</textarea>
+    <button class="line" id="sayBtn" type="button" ${S.say.trim() ? '' : 'disabled'}>보내기</button>${S.home.notes.length ? `<ul>${S.home.notes.map(n => {
+      const d = new Date(n.at); return `<li><span>${d.getMonth() + 1}/${d.getDate()}</span><p>${esc(n.text)}</p><small>${n.seen ? '선생님이 봤어요' : '보냄'}</small></li>`;
+    }).join('')}</ul>` : ''}</section>`;
+
 function renderWrongHome(head, tabs) {
-  const books = S.home.books || [], groups = new Map();
+  const books = S.home.books || [], groups = new Map(), can = !!S.home.notes; // 서버가 예전 것이면 교재 추가·말 남기기를 숨김
   (S.home.wrongs || []).forEach(w => { const k = w.date + '|' + w.book; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); });
   $('#app').innerHTML = head.replace('<h1></h1>', `<h1><span class="mini"><img src="${LOGO}" alt="수학행"></span></h1>`) + tabs
     + (books.length ? `<h2 class="cap">교재</h2><ul class="alist">${books.map(b => {
         const n = (S.home.wrongs || []).filter(w => w.book === b.id && w.status !== 'rejected').length;
         return `<li><button class="aitem" data-book="${esc(b.id)}" type="button"><span class="t"><b>${esc(b.title)}</b></span>${n ? `<span class="n">오답 ${n}</span>` : ''}</button></li>`;
-      }).join('')}</ul>` : '<div class="empty">아직 등록된 교재가 없어요. 선생님께 말해 주세요.</div>')
+      }).join('')}</ul>` : `<div class="empty">${can ? '아직 교재가 없어요. 아래에서 쓰는 교재를 추가하세요.' : '아직 등록된 교재가 없어요. 선생님께 말해 주세요.'}</div>`)
+    + (can ? '<button class="line" type="button" data-act="catalog">교재 추가</button>' : '')
     + (groups.size ? `<section class="hist"><h2>보낸 오답</h2><div class="list">${[...groups.values()].slice(0, 20).map(g => {
         const st = g.some(w => w.status === 'new') ? ['new', '보냄'] : g.some(w => w.status === 'taken') ? ['taken', '확인함'] : ['out2', '뺌'];
         return `<div class="r"><span>${g[0].date.slice(5).split('-').map(Number).join('/')}</span><b>${esc(g[0].title)}</b><small>${st[1]}</small><p>${g.map(w => `<span class="${w.status === 'rejected' ? 'out' : ''}">${esc(w.label)}</span>`).join(', ')}</p></div>`;
-      }).join('')}</div></section>` : '');
+      }).join('')}</div></section>` : '')
+    + sayBox();
 }
 
 function render() {
@@ -383,7 +442,7 @@ function render() {
   const head = `<header class="top"><h1></h1><span class="who">${esc(S.home.name)}</span>
     <button class="linkbtn" data-act="logout" type="button">나가기</button></header>`;
   const tabs = S.home.assignments.length ? `<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="wrong" aria-selected="${S.tab === 'wrong'}">오답 기록</button><button type="button" role="tab" data-tab="hw" aria-selected="${S.tab === 'hw'}">숙제</button></div>` : '';
-  if (S.tab === 'wrong' || !S.home.assignments.length) return S.book ? renderBook(head) : renderWrongHome(head, tabs);
+  if (S.tab === 'wrong' || !S.home.assignments.length) return S.book ? renderBook(head) : S.cat ? renderCatalog(head) : renderWrongHome(head, tabs);
   if (!S.open) {
     const list = S.home.assignments;
     app.innerHTML = head.replace('<h1></h1>', '<h1>내 숙제</h1>') + tabs + (list.length ? `<ul class="alist">${list.map(a => {
@@ -478,13 +537,16 @@ async function submit() {
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.open) { S.open = t.dataset.open; S.draft = {}; render(); window.scrollTo(0, 0); }
-  else if (t.dataset.act === 'back') { if (S.book) { if (!leaveOk()) return; S.book = null; } S.open = null; render(); window.scrollTo(0, 0); }
+  else if (t.dataset.act === 'back') { if (S.book) { if (!leaveOk()) return; S.book = null; } S.cat = null; S.open = null; render(); window.scrollTo(0, 0); }
   else if (t.dataset.tab) { S.tab = t.dataset.tab; S.open = null; render(); }
   else if (t.dataset.book) { if (!S.busy) openBook(t.dataset.book); }
+  else if (t.dataset.act === 'catalog') { if (!S.busy) openCatalog(); }
+  else if (t.dataset.add) { if (!S.busy) addBook(t.dataset.add); }
+  else if (t.id === 'sayBtn') { if (!S.busy) sendSay(); }
   else if (t.dataset.sec) { S.sec = Math.max(0, Math.min(S.toc.length - 1, S.sec + +t.dataset.sec)); render(); }
   else if (t.dataset.day) setDate(t.dataset.day);
   else if (t.dataset.ref) { const r = t.dataset.ref; S.picks.has(r) ? S.picks.delete(r) : S.picks.add(r); render(); }
-  else if (t.dataset.act === 'logout') { if (!leaveOk()) return; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.tab = 'wrong'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
+  else if (t.dataset.act === 'logout') { if (!leaveOk()) return; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.cat = null; S.say = ''; S.tab = 'wrong'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
   else if (t.dataset.act === 'recheck') { S.asked = true; enter(S.code); }
   else if (t.dataset.auth) { S.name = $('#nameIn').value.trim(); S.auth = t.dataset.auth; S.msg = ''; render(); }
   else if (t.dataset.pick) { const no = +t.dataset.pick; S.draft[no] = S.draft[no] === t.dataset.v ? '' : t.dataset.v; render(); }
@@ -497,6 +559,8 @@ document.addEventListener('change', e => {
 window.addEventListener('beforeunload', e => { if (S.home && S.book && changed()) e.preventDefault(); });
 document.addEventListener('input', e => {
   if (e.target.id === 'quickIn') { S.quick = e.target.value; return; }
+  if (e.target.id === 'findIn') { S.find = e.target.value; $('#catBox').innerHTML = catList(); return; }
+  if (e.target.id === 'sayIn') { S.say = e.target.value; $('#sayBtn').disabled = !S.say.trim() || S.busy; return; }
   const no = e.target.dataset && e.target.dataset.in; if (!no) return;
   S.draft[no] = e.target.value;
   const a = S.home.assignments.find(x => x.id === S.open);
