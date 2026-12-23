@@ -177,6 +177,7 @@
   .dock { background: var(--bg); }
   .line { width: 100%; min-height: 48px; margin-top: 12px; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--ink); font-size: 16px; cursor: pointer; }
   .inst { margin-top: 26px; }
+  .dock .say { margin: 0 0 4px; } .dock .say p { margin: 0 0 8px; font-weight: 600; } .dock .say textarea { min-height: 72px; } body.saying .wrap { padding-bottom: calc(290px + env(safe-area-inset-bottom)); }
   .bkbtn { display: flex; gap: 8px; } .tb { color: var(--sub); white-space: nowrap; } .dropb { flex: none; min-height: 40px; padding: 0 16px; margin: -8px 0; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--red); font-size: 15px; cursor: pointer; }
   .inst .linkbtn { padding-left: 0; }
   .how { margin: 14px 0 22px; padding: 0 0 0 22px; font-size: 17px; line-height: 1.7; }
@@ -196,7 +197,7 @@
 <body>
 <div id="demoBar" class="demo" hidden>시험 모드 · 가짜 자료로 동작합니다 (이름 시험학생, 비밀번호 test)</div>
 <main class="wrap" id="app" aria-live="polite"></main>
-<div class="dock" id="dock" hidden><div class="in"><button class="primary" id="submitBtn" type="button">제출하기</button></div></div>
+<div class="dock" id="dock" hidden><div class="in"><div id="dockSay"></div><button class="primary" id="submitBtn" type="button">제출하기</button></div></div>
 <script src="hk-grade.js"></script>
 <script src="config.js"></script>
 <script>
@@ -319,7 +320,7 @@ async function openBook(id) {
   try {
     const toc = await rpc('hk_book_toc', { p_code: S.code, p_book: id });
     if (!toc || !toc.length) throw new Error('번호표가 아직 없어요');
-    S.book = id; S.sayOpen = false; S.toc = toc; S.sec = 0; S.quick = ''; S.quickMsg = ''; S.date = dayAgo(0); S.picks = savedRefs();
+    S.book = id; S.sayOpen = false; S.after = false; S.toc = toc; S.sec = 0; S.quick = ''; S.quickMsg = ''; S.date = dayAgo(0); S.picks = savedRefs();
     // 전에 적은 단원이 있으면 그 단원부터
     const last = (S.home.wrongs || []).find(w => w.book === id);
     if (last) { const i = toc.findIndex(s => s.items.some(x => x[0] === last.ref)); if (i >= 0) S.sec = i; }
@@ -355,7 +356,13 @@ async function saveWrong() {
   try {
     S.home.wrongs = await rpc('hk_wrong_save', { p_code: S.code, p_book: S.book, p_date: S.date, p_refs: [...S.picks] });
     S.picks = savedRefs(); S.quickMsg = '';
-    toast('저장했어요. 선생님께 전달돼요.');
+    let said = false;
+    if (S.home.notes && S.say.trim()) { // 미리 적어 둔 말이 있으면 같이 보냄. 실패하면 칸에 그대로 남김
+      try { S.home.notes = await rpc('hk_note_add', { p_code: S.code, p_text: S.say.trim() }); S.say = ''; said = true; }
+      catch (e) { toast('번호는 저장했지만 하고 싶은 말은 못 보냈어요: ' + e.message); }
+    }
+    S.sayOpen = false; S.after = !!S.home.notes && !said;   // 저장한 자리에서 바로 말을 적을 수 있게
+    if (!S.after || !S.say) toast(said ? '번호와 하고 싶은 말을 보냈어요.' : '저장했어요. 선생님께 전달돼요.');
   } catch (e) { toast('저장이 안 됐어요: ' + e.message); }
   S.busy = false; render();
 }
@@ -374,10 +381,11 @@ function renderBook(head) {
       <input type="date" id="dayIn" value="${S.date}" min="${dayAgo(30)}" max="${t}" aria-label="푼 날짜"></div>
     <div class="secrow"><select class="sel" id="secIn" aria-label="단원">${S.toc.map((c, i) => `<option value="${i}" ${i === S.sec ? 'selected' : ''}>${esc(c.n || c.k)}${inSec(i) ? ' · ' + inSec(i) + '문제' : ''}</option>`).join('')}</select><button type="button" data-sec="-1" aria-label="앞 단원" ${S.sec ? '' : 'disabled'}>이전</button><button type="button" data-sec="1" aria-label="다음 단원" ${S.sec < S.toc.length - 1 ? '' : 'disabled'}>다음</button></div>
     <form class="quick" id="quickForm"><input class="txt" id="quickIn" value="${esc(S.quick)}" placeholder="번호로 넣기 예: 12, 15-18" autocomplete="off" aria-label="틀린 번호 입력"><button>넣기</button></form>
-    <p class="help" role="status">${esc(S.quickMsg) || '틀린 번호를 누르세요. 다시 누르면 빠져요.'}</p>${sayMini()}
+    <p class="help" role="status">${esc(S.quickMsg) || '틀린 번호를 누르세요. 다시 누르면 빠져요.'}</p>${S.after ? '' : sayMini()}
     <div class="nums">${grid}</div>`;
   $('#quickForm').onsubmit = e => { e.preventDefault(); quickAdd(); };
   $('#dock').hidden = false;
+  if (S.after) { $('#dockSay').innerHTML = sayAfter(); document.body.classList.add('saying'); }
   const c = changed();
   $('#submitBtn').disabled = !c || S.busy;
   $('#submitBtn').textContent = S.busy ? '저장 중…' : c ? (S.picks.size ? `틀린 문제 ${S.picks.size}개 저장하기` : '비운 채로 저장하기') : S.picks.size ? `저장됨 · ${S.picks.size}문제` : '틀린 번호를 눌러 주세요';
@@ -441,7 +449,7 @@ async function dropBook(id) {
 async function sendSay() {
   const text = S.say.trim(); if (!text) return;
   S.busy = true; $('#sayBtn').disabled = true;
-  try { S.home.notes = await rpc('hk_note_add', { p_code: S.code, p_text: text }); S.say = ''; S.sayOpen = false; toast('선생님께 보냈어요.'); }
+  try { S.home.notes = await rpc('hk_note_add', { p_code: S.code, p_text: text }); S.say = ''; S.sayOpen = false; S.after = false; toast('선생님께 보냈어요.'); }
   catch (e) { toast('보내지 못했어요: ' + e.message); }
   S.busy = false; render();
 }
@@ -454,6 +462,10 @@ const sayBox = () => !S.home.notes ? '' : `<section class="say"><h2 class="cap">
 const sayMini = () => !S.home.notes ? '' : !S.sayOpen ? '<button class="linkbtn saylink" type="button" data-act="sayOpen" aria-expanded="false">선생님께 하고 싶은 말 적기</button>'
   : `<section class="say mini"><textarea id="sayIn" maxlength="300" placeholder="예: 이 단원 문제 더 풀고 싶어요" aria-label="선생님께 하고 싶은 말">${esc(S.say)}</textarea>
     <div class="sayrow"><button class="line" id="sayBtn" type="button" ${S.say.trim() ? '' : 'disabled'}>보내기</button><button class="linkbtn" type="button" data-act="sayClose">접기</button></div></section>`;
+
+// 저장한 뒤: 화면 아래 저장 버튼 위에 바로 펼쳐짐
+const sayAfter = () => `<section class="say"><p>저장했어요. 선생님께 하고 싶은 말 있나요?</p><textarea id="sayIn" maxlength="300" placeholder="없으면 그냥 닫아도 돼요" aria-label="선생님께 하고 싶은 말">${esc(S.say)}</textarea>
+    <div class="sayrow"><button class="line" id="sayBtn" type="button" ${S.say.trim() && !S.busy ? '' : 'disabled'}>보내기</button><button class="linkbtn" type="button" data-act="afterClose">닫기</button></div></section>`;
 
 function renderWrongHome(head, tabs) {
   const books = S.home.books || [], groups = new Map(), can = !!S.home.notes; // 서버가 예전 것이면 교재 추가·말 남기기를 숨김
@@ -473,7 +485,7 @@ function renderWrongHome(head, tabs) {
 }
 
 function render() {
-  const app = $('#app'); $('#dock').hidden = true;
+  const app = $('#app'); $('#dock').hidden = true; $('#dockSay').innerHTML = ''; document.body.classList.remove('saying');
   if (S.how) return renderHow();
   if (!S.home) {
     if (S.offline || S.wait) {
@@ -607,11 +619,12 @@ document.addEventListener('click', e => {
   else if (t.dataset.act === 'dropStart' || t.dataset.act === 'dropEnd') { S.drop = t.dataset.act === 'dropStart'; render(); }
   else if (t.dataset.add) { if (!S.busy) addBook(t.dataset.add); }
   else if (t.dataset.act === 'sayOpen') { S.sayOpen = true; render(); $('#sayIn').focus(); }
+  else if (t.dataset.act === 'afterClose') { S.after = false; render(); }
   else if (t.dataset.act === 'sayClose') { S.sayOpen = false; render(); }
   else if (t.id === 'sayBtn') { if (!S.busy) sendSay(); }
   else if (t.dataset.sec) { S.sec = Math.max(0, Math.min(S.toc.length - 1, S.sec + +t.dataset.sec)); render(); }
   else if (t.dataset.day) setDate(t.dataset.day);
-  else if (t.dataset.ref) { const r = t.dataset.ref; S.picks.has(r) ? S.picks.delete(r) : S.picks.add(r); render(); }
+  else if (t.dataset.ref) { const r = t.dataset.ref; S.picks.has(r) ? S.picks.delete(r) : S.picks.add(r); if (!S.say.trim()) S.after = false; render(); }
   else if (t.dataset.act === 'logout') { if (!leaveOk()) return; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.cat = null; S.say = ''; S.drop = false; S.tab = 'wrong'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
   else if (t.dataset.act === 'recheck') { S.asked = true; enter(S.code); }
   else if (t.dataset.auth) { S.name = $('#nameIn').value.trim(); S.auth = t.dataset.auth; S.msg = ''; render(); }
