@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>수학행 오답 기록</title>
+<title>수학행</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -145,6 +145,9 @@
   .tabs button[aria-selected="true"] { background: none; color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
   .tabs .left { color: var(--red); }
   .choices { flex-wrap: nowrap; gap: 3px; } .choices button { flex: 0 1 38px; min-width: 0; height: auto; aspect-ratio: 1; }
+  .navb { display: flex; gap: 8px; flex: 1; } .navb button { min-height: 42px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--ink); font-size: 16px; cursor: pointer; } .navb button:active { background: var(--press); }
+  .menu { margin-top: 18px; } .menu .aitem { padding: 19px 2px; } .menu .aitem .t b { font-size: 19px; } .menu .go { color: var(--faint); font-size: 22px; line-height: 1; }
+  .bye { margin-top: 30px; } .bye .linkbtn { padding-left: 0; color: var(--sub); }
   .cap { font-size: 14px; font-weight: 400; color: var(--sub); margin: 18px 0 6px; }
   .aitem { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 15px 2px; background: none; }
   .aitem .t b { white-space: normal; font-weight: 600; font-size: 17px; }
@@ -185,7 +188,10 @@
   .msgs .left { color: var(--red); font-weight: 600; } .msgs ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
   .msgs li { padding: 12px 2px; border-bottom: 1px solid var(--line); } .msgs li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .msgs li small { color: var(--sub); }
   .msgs li .re { color: var(--sub); font-size: 14px; margin-bottom: 4px; } .msgs .linkbtn { padding-left: 0; }
-  .alarm { margin: 10px 0 0; font-size: 14px; color: var(--sub); } .alarm .line { margin-top: 0; } .alarm .linkbtn { padding-left: 0; }
+  .alarm .on { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--edge); border-radius: 3px; padding: 4px 14px; color: var(--ink); font-size: 16px; } .alarm .on b { font-weight: 600; }
+  dialog.tell { width: min(320px, calc(100vw - 40px)); border: 1px solid var(--edge); border-radius: 6px; padding: 22px 20px 20px; background: var(--bg); color: var(--ink); }
+  dialog.tell::backdrop { background: rgba(0, 0, 0, .5); } dialog.tell h2 { margin: 0 0 10px; font-size: 21px; } dialog.tell p { margin: 0 0 8px; font-size: 16px; } dialog.tell small { color: var(--sub); overflow-wrap: anywhere; }
+  .alarm .left { color: var(--red); font-weight: 600; } .alarm { margin: 10px 0 0; font-size: 14px; color: var(--sub); } .alarm .line { margin-top: 0; } .alarm .linkbtn { padding-left: 0; }
   .say { margin-top: 34px; }
   .say textarea { display: block; background: var(--bg); color: var(--ink); width: 100%; box-sizing: border-box; min-height: 84px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 3px; font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
   .say textarea:focus { outline: none; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
@@ -215,7 +221,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const S = { code: localStorage.getItem(CODE_KEY) || '', home: null, open: null, draft: {}, busy: false,
   auth: 'in', name: '', wait: false, offline: '', msg: '',
-  tab: 'wrong', book: null, toc: null, sec: 0, date: '', picks: new Set(), quick: '', quickMsg: '', cat: null, find: '', say: '', how: false };
+  tab: 'home', book: null, toc: null, sec: 0, date: '', picks: new Set(), quick: '', quickMsg: '', cat: null, find: '', say: '', how: false };
 
 // ── 서버 ──
 async function rpc(fn, args) {
@@ -382,7 +388,7 @@ function renderBook(head) {
     return h + `<button type="button" data-ref="${esc(ref)}" aria-pressed="${S.picks.has(ref)}" ${locked.has(ref) ? 'disabled title="선생님이 받은 문제"' : ''}>${esc(no)}</button>`;
   }).join('');
   const inSec = i => S.toc[i].items.filter(x => S.picks.has(x[0])).length;
-  $('#app').innerHTML = head.replace('<h1></h1>', '<h1><button class="linkbtn" data-act="back" type="button" style="font-size:16px;font-weight:400">교재 목록</button></h1>')
+  $('#app').innerHTML = head
     + `<h2 class="bt">${esc(b.title)}</h2>
     <div class="days"><button type="button" data-day="${t}" aria-pressed="${S.date === t}">오늘</button><button type="button" data-day="${y}" aria-pressed="${S.date === y}">어제</button>
       <input type="date" id="dayIn" value="${S.date}" min="${dayAgo(30)}" max="${t}" aria-label="푼 날짜"></div>
@@ -440,7 +446,7 @@ function catList() {
     || `<div class="empty">${S.cat.length ? '찾는 교재가 없어요. 선생님께 말해 주세요.' : '더 추가할 교재가 없어요.'}</div>`;
 }
 function renderCatalog(head) {
-  $('#app').innerHTML = head.replace('<h1></h1>', '<h1><button class="linkbtn" data-act="back" type="button" style="font-size:16px;font-weight:400">교재 목록</button></h1>')
+  $('#app').innerHTML = head
     + `<h2 class="bt">교재 추가</h2><input class="txt" id="findIn" type="search" value="${esc(S.find)}" placeholder="교재 이름으로 찾기" autocomplete="off" aria-label="교재 이름으로 찾기"><div id="catBox">${catList()}</div>`;
 }
 // ── 교재 빼기 (직접 넣은 교재만) ──
@@ -477,8 +483,9 @@ async function refresh() {
     if (!h || h.pending || !S.home || S.code !== code || S.busy) return;
     const had = (S.home.msgs || []).length ? S.home.msgs[0].id : 0;
     if (S.book || S.open) S.home.msgs = h.msgs; else S.home = h;
-    if (!writing() && !S.open && !S.cat) render();
-    else if ((h.msgs || []).some(m => m.id > had)) toast('선생님 쪽지가 왔어요. 첫 화면에서 볼 수 있어요.');
+    const quiet = writing() || S.open || S.cat;
+    if (!quiet) render();
+    if ((quiet || S.tab !== 'home') && (h.msgs || []).some(m => m.id > had)) toast('선생님 쪽지가 왔어요. 홈에서 볼 수 있어요.');
   } catch (e) { /* 다음에 */ }
 }
 document.addEventListener('visibilitychange', refresh);
@@ -488,41 +495,74 @@ const CAN_PUSH = 'serviceWorker' in navigator && 'PushManager' in window && 'Not
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'hk-msg') { homeAt = 0; refresh(); } });
 const alarmBox = () => {
   if (!S.home.pushKey) return '';
-  if (S.push === 'on') return '<p class="alarm">쪽지 알림 켜짐 <button class="linkbtn" type="button" data-act="pushOff" style="margin-left:8px">끄기</button></p>';
-  if (DEMO || (CAN_PUSH && Notification.permission !== 'denied')) return S.push === 'off' || DEMO ? '<p class="alarm"><button class="line" type="button" data-act="pushOn">쪽지 알림 켜기</button></p>' : '';
+  if (S.push === 'on') return '<div class="alarm"><div class="on"><b>✓ 쪽지 알림 켜짐</b><button class="linkbtn" type="button" data-act="pushOff">끄기</button></div></div>';
+  if (S.busy && S.pushing) return '<p class="alarm"><button class="line" type="button" disabled>켜는 중… 잠깐만 기다려 주세요</button></p>';
+  if (DEMO || (CAN_PUSH && Notification.permission !== 'denied')) return S.push === 'off' || DEMO ? '<p class="alarm"><button class="line" type="button" data-act="pushOn">쪽지 알림 켜기</button></p>' + (S.pushErr ? `<p class="alarm" role="alert"><b class="left">아직 안 켜졌어요.</b> 다시 눌러 보고, 그래도 안 되면 이 화면을 찍어 선생님께 보내 주세요.<br><small>${esc(S.pushErr)}</small></p>` : '') : '';
   if (CAN_PUSH) return '<p class="alarm">알림이 막혀 있어요. 휴대폰 설정에서 이 앱(또는 인터넷 앱)의 알림을 허용해 주세요.</p>';
   if (!APP && (IOS || KAKAO)) return '<p class="alarm">쪽지 알림을 받으려면 홈 화면에 추가한 앱으로 열어야 해요. <button class="linkbtn" type="button" data-act="install">추가하는 방법</button></p>';
   return '';
 };
 const keyBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-// 들어올 때마다: 이미 켠 휴대폰이면 주소를 다시 알려 줌(주소가 바뀌었을 수 있음)
-async function pushSync() {
-  if (DEMO || !CAN_PUSH || !S.home.pushKey) return;
-  const code = S.code; let on = false;
-  try {
-    const sub = await (await navigator.serviceWorker.register('sw.js')).pushManager.getSubscription();
-    if (sub && Notification.permission === 'granted' && S.code === code) on = await rpc('hk_push_on', { p_code: code, p_endpoint: sub.endpoint });
-  } catch (e) { /* 꺼진 것으로 보고 단추를 보임 */ }
-  S.push = on ? 'on' : 'off';
-  if (S.home && !writing() && !S.open && !S.cat) render();
+const PUSH_OFF = 'hk-push-off';   // 학생이 직접 껐음 (저절로 다시 켜지 않게)
+const inTime = (p, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(name + ' 단계에서 멈췄어요')), 15000))]);
+// 휴대폰에서 알림 주소를 받아 저장소에 등록. 알림 허용이 된 다음에만 부름
+async function subscribe(code) {
+  await inTime(navigator.serviceWorker.register('sw.js'), '알림 준비');
+  const pm = (await inTime(navigator.serviceWorker.ready, '알림 준비')).pushManager, opt = { userVisibleOnly: true, applicationServerKey: keyBytes(S.home.pushKey) };
+  const get = () => inTime(pm.subscribe(opt), '알림 주소 받기');
+  let sub = await pm.getSubscription();
+  if (!sub) sub = await get().catch(async () => {   // 알림 서버가 잠깐 안 될 때가 있어 한 번 더
+    const old = await pm.getSubscription(); if (old) await old.unsubscribe();
+    await new Promise(r => setTimeout(r, 1500)); return get();
+  });
+  await rpc('hk_push_on', { p_code: code, p_endpoint: sub.endpoint });
 }
+// 켜졌는지 꼭 알게: '확인'을 눌러야 닫히는 창
+function tell(title, html) {
+  document.querySelector('dialog.tell')?.remove();
+  const d = document.createElement('dialog'); d.className = 'tell';
+  d.innerHTML = `<h2>${title}</h2>${html}<form method="dialog"><button class="primary">확인</button></form>`;
+  d.addEventListener('close', () => d.remove()); document.body.appendChild(d); d.showModal();
+}
+const PUSH_TOLD = 'hk-push-told';
+async function tellOn() {
+  localStorage.setItem(PUSH_TOLD, '1'); let test = false;
+  if (!DEMO) try { await (await navigator.serviceWorker.ready).showNotification('수학행', { body: '알림이 켜졌어요. 선생님 쪽지가 오면 이렇게 알려 줘요.', icon: 'icon-192.png', tag: 'hk-on' }); test = true; } catch (e) { /* 창으로만 알림 */ }
+  tell('알림이 켜졌어요', '<p>선생님 쪽지가 오면 이 휴대폰으로 알려 줘요.</p>' + (test ? '<p>방금 시험 알림을 하나 보냈어요. <b>안 보이면</b> 휴대폰 설정에서 이 앱(또는 인터넷 앱)의 알림을 켜 주세요.</p>' : ''));
+}
+const tellFail = () => tell('아직 안 켜졌어요', (CAN_PUSH && Notification.permission === 'denied' && !DEMO ? '<p>이 휴대폰에서 알림이 막혀 있어요. 휴대폰 설정에서 이 앱(또는 인터넷 앱)의 알림을 허용한 다음 다시 열어 주세요.</p>' : '<p>한 번 더 눌러 보세요. 그래도 안 되면 이 화면을 찍어 선생님께 보내 주세요.</p>') + `<p><small>${esc(S.pushErr)}</small></p>`);
+const pushWhy = e => (e.name && e.name !== 'Error' ? e.name + ': ' : '') + e.message;
+// 들어올 때와 화면을 다시 볼 때: 알림이 허용돼 있으면 등록까지 마침(주소가 바뀌었거나, 허용만 되고 등록이 안 된 휴대폰)
+async function pushSync() {
+  if (DEMO || !CAN_PUSH || !S.home || !S.home.pushKey || S.pushing) return;
+  const code = S.code; let on = false; S.pushing = true; S.pushErr = '';
+  if (Notification.permission === 'granted' && !localStorage.getItem(PUSH_OFF)) {
+    try { await subscribe(code); on = true; } catch (e) { S.pushErr = pushWhy(e); }
+  }
+  S.pushing = false;
+  if (S.code !== code) return;
+  S.push = on ? 'on' : 'off';
+  if (S.home && !writing() && !S.open && !S.cat) { render(); if (on && !document.hidden && !localStorage.getItem(PUSH_TOLD)) tellOn(); }   // 저절로 등록된 휴대폰에도 한 번은 알려 줌
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !S.busy && S.push !== 'on') pushSync(); });
 async function pushOn() {
-  if (DEMO) { S.push = 'on'; toast('쪽지 알림을 켰어요.'); return render(); }
+  if (DEMO) { S.push = 'on'; render(); return tellOn(); }
   const ask = Notification.requestPermission();   // 아이폰은 누른 바로 그때 물어야 함
-  S.busy = true;
+  S.busy = S.pushing = true; S.pushErr = ''; render();
   try {
-    if (await ask !== 'granted') throw new Error('알림을 허용해야 받을 수 있어요');
-    await navigator.serviceWorker.register('sw.js');
-    const pm = (await navigator.serviceWorker.ready).pushManager, opt = { userVisibleOnly: true, applicationServerKey: keyBytes(S.home.pushKey) };
-    const sub = await pm.subscribe(opt).catch(async e => { const old = await pm.getSubscription(); if (!old) throw e; await old.unsubscribe(); return pm.subscribe(opt); });
-    await rpc('hk_push_on', { p_code: S.code, p_endpoint: sub.endpoint });
-    S.push = 'on'; toast('쪽지 알림을 켰어요.');
-  } catch (e) { toast('알림을 켜지 못했어요: ' + e.message); }
-  S.busy = false; render();
+    const got = await ask;
+    if (got !== 'granted') throw new Error(got === 'denied' ? '알림이 막혀 있어요' : '알림을 허용해야 받을 수 있어요');
+    localStorage.removeItem(PUSH_OFF);
+    await subscribe(S.code);
+    S.push = 'on';
+  } catch (e) { S.pushErr = pushWhy(e); }
+  S.busy = S.pushing = false; render();
+  if (S.push === 'on') tellOn(); else tellFail();
 }
 async function pushOff(code) {
-  S.push = 'off';
+  S.push = 'off'; S.pushErr = '';
   if (DEMO || !CAN_PUSH) return;
+  localStorage.setItem(PUSH_OFF, '1');
   try {
     const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
     if (sub) { await sub.unsubscribe(); await rpc('hk_push_off', { p_code: code, p_endpoint: sub.endpoint }); }
@@ -551,10 +591,19 @@ const sayMini = () => !S.home.notes ? '' : !S.sayOpen ? '<button class="linkbtn 
 const sayAfter = () => `<section class="say"><p>저장했어요. 선생님께 하고 싶은 말 있나요?</p><textarea id="sayIn" maxlength="300" placeholder="없으면 그냥 닫아도 돼요" aria-label="선생님께 하고 싶은 말">${esc(S.say)}</textarea>
     <div class="sayrow"><button class="line" id="sayBtn" type="button" ${S.say.trim() && !S.busy ? '' : 'disabled'}>보내기</button><button class="linkbtn" type="button" data-act="afterClose">닫기</button></div></section>`;
 
-function renderWrongHome(head, tabs) {
+// ── 홈: 쪽지와 메뉴. 메뉴를 늘릴 때는 menu에 한 줄 더하면 됨 ──
+function renderHome() {
+  const hw = S.home.assignments, left = hw.filter(a => !a.closed && a.items.some(i => i.status === 'none')).length; // 아직 안 낸 숙제
+  const menu = [['wrong', '오답 기록', '틀린 번호 적기', ''], ...(hw.length ? [['hw', '숙제', '답 넣고 채점하기', left ? '안 낸 숙제 ' + left : '']] : [])];
+  $('#app').innerHTML = `<header class="top"><h1><span class="mini">${logoSvg('')}</span></h1><span class="who">${esc(S.home.name)}</span></header>`
+    + `<ul class="alist menu">${menu.map(([k, t, d, n]) => `<li><button class="aitem" type="button" data-tab="${k}"><span class="t"><b>${t}</b><small>${d}</small></span>${n ? `<span class="n">${n}</span>` : ''}<span class="go" aria-hidden="true">›</span></button></li>`).join('')}</ul>`
+    + msgBox() + sayBox() + instLink() + '<div class="bye"><button class="linkbtn" type="button" data-act="logout">로그아웃</button></div>';
+  markRead();
+}
+function renderWrongHome(head) {
   const books = S.home.books || [], groups = new Map(), can = !!S.home.notes; // 서버가 예전 것이면 교재 추가·말 남기기를 숨김
   (S.home.wrongs || []).forEach(w => { const k = w.date + '|' + w.book; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); });
-  $('#app').innerHTML = head.replace('<h1></h1>', `<h1><span class="mini">${logoSvg('')}</span></h1>`) + tabs + msgBox()
+  $('#app').innerHTML = head + '<h2 class="bt">오답 기록</h2>'
     + (books.length ? `<h2 class="cap">교재</h2><ul class="alist">${books.map(b => {
         const n = (S.home.wrongs || []).filter(w => w.book === b.id && w.status !== 'rejected').length;
         if (S.drop) return `<li><div class="aitem"><span class="t"><b>${esc(b.title)}</b></span>${b.mine ? `<button class="dropb" type="button" data-drop="${esc(b.id)}" aria-label="${esc(b.title)} 빼기">빼기</button>` : '<small class="tb">선생님이 넣음</small>'}</div></li>`;
@@ -564,12 +613,37 @@ function renderWrongHome(head, tabs) {
     + (groups.size ? `<section class="hist"><h2>보낸 오답</h2><div class="list">${[...groups.values()].slice(0, 20).map(g => {
         const st = g.some(w => w.status === 'new') ? ['new', '보냄'] : g.some(w => w.status === 'taken') ? ['taken', '확인함'] : ['out2', '뺌'];
         return `<div class="r"><span>${g[0].date.slice(5).split('-').map(Number).join('/')}</span><b>${esc(g[0].title)}</b><small>${st[1]}</small><p>${g.map(w => `<span class="${w.status === 'rejected' ? 'out' : ''}">${esc(w.label)}</span>`).join(', ')}</p></div>`;
-      }).join('')}</div></section>` : '')
-    + sayBox() + instLink();
-  markRead();
+      }).join('')}</div></section>` : '');
 }
 
+// ── 뒤로 · 홈 (휴대폰의 뒤로 버튼도 앱을 닫지 않고 한 화면씩 돌아감) ──
+const inner = () => S.how || (S.home && S.tab !== 'home');
+function goBack() {
+  if (S.how) S.how = false;
+  else if (S.book) { if (!leaveOk()) return syncHist(); S.book = null; S.after = false; }
+  else if (S.cat) S.cat = null;
+  else if (S.open) { if (!hwOk()) return syncHist(); S.open = null; S.draft = {}; }
+  else if (S.drop) S.drop = false;
+  else S.tab = 'home';
+  render(); window.scrollTo(0, 0);
+}
+function goHome() {
+  if (!leaveOk() || !hwOk()) return;
+  S.book = S.cat = S.open = null; S.drop = S.after = false; S.draft = {}; S.tab = 'home'; render(); window.scrollTo(0, 0);
+}
+const hwOk = () => !S.open || !Object.values(S.draft).some(v => String(v).trim()) || confirm('아직 제출하지 않은 답이 있어요. 그냥 나갈까요?');
+let backing = false;
+function syncHist() {
+  const mark = !!(history.state && history.state.hk);
+  if (inner() && !mark) history.pushState({ hk: 1 }, '');
+  else if (!inner() && mark && !backing) { backing = true; history.back(); }
+}
+window.addEventListener('popstate', () => { if (backing) { backing = false; return syncHist(); } if (inner()) goBack(); });
+
 function render() {
+  draw(); syncHist();
+}
+function draw() {
   const app = $('#app'); $('#dock').hidden = true; $('#dockSay').innerHTML = ''; document.body.classList.remove('saying');
   if (S.how) return renderHow();
   if (!S.home) {
@@ -582,7 +656,7 @@ function render() {
     }
     const up = S.auth !== 'in', again = S.auth === 'again';
     app.innerHTML = `<section class="login">${LOGO_IMG}
-      <h1>${again ? '비밀번호 다시 정하기' : up ? '처음 왔어요' : '오답 기록'}</h1>
+      <h1 ${up ? '' : 'hidden'}>${again ? '비밀번호 다시 정하기' : '처음 왔어요'}</h1>
       <p ${up ? '' : 'hidden'}>${again ? '전에 쓰던 이름과 새 비밀번호를 적으면 선생님이 다시 승인해 줘요.' : up ? '이름과 비밀번호를 정하면 선생님이 승인해 줘요.' : ''}</p>
       <form id="loginForm"><label>이름<input class="txt" id="nameIn" maxlength="20" autocomplete="username" spellcheck="false" required value="${esc(S.name)}"></label>
       <label>${up ? '새 비밀번호 (4자 이상)' : '비밀번호'}<input class="txt" id="pinIn" type="password" maxlength="20" autocomplete="${up ? 'new-password' : 'current-password'}" required></label>
@@ -594,20 +668,17 @@ function render() {
     $('#loginForm').onsubmit = e => { e.preventDefault(); auth($('#nameIn').value.trim(), $('#pinIn').value, up ? $('#pin2In').value : null); };
     return;
   }
-  const head = `<header class="top"><h1></h1><span class="who">${esc(S.home.name)}</span>
-    <button class="linkbtn" data-act="logout" type="button">나가기</button></header>`;
-  const hwLeft = S.home.assignments.filter(a => !a.closed && a.items.some(i => i.status === 'none')).length; // 아직 안 낸 숙제
-  const tabs = S.home.assignments.length ? `<div class="tabs" role="tablist"><button type="button" role="tab" data-tab="wrong" aria-selected="${S.tab === 'wrong'}">오답 기록</button><button type="button" role="tab" data-tab="hw" aria-selected="${S.tab === 'hw'}">숙제${hwLeft ? ` <b class="left">${hwLeft}</b>` : ''}</button></div>` : '';
-  if (S.tab === 'wrong' || !S.home.assignments.length) return S.book ? renderBook(head) : S.cat ? renderCatalog(head) : renderWrongHome(head, tabs);
+  if (S.tab === 'home') return renderHome();
+  const head = `<header class="top"><nav class="navb" aria-label="이동"><button type="button" data-act="back">‹ 뒤로</button><button type="button" data-act="home">홈</button></nav><span class="who">${esc(S.home.name)}</span></header>`;
+  if (S.tab === 'wrong') return S.book ? renderBook(head) : S.cat ? renderCatalog(head) : renderWrongHome(head);
   if (!S.open) {
     const list = S.home.assignments;
-    app.innerHTML = head.replace('<h1></h1>', '<h1>내 숙제</h1>') + tabs + msgBox() + (list.length ? `<ul class="alist">${list.map(a => {
+    app.innerHTML = head + '<h2 class="bt">내 숙제</h2>' + (list.length ? `<ul class="alist">${list.map(a => {
       const c = counts(a.items), pct = c.total ? Math.round(c.ok / c.total * 100) : 0;
       return `<li><button class="aitem" data-open="${esc(a.id)}" type="button"><span class="t"><b>${esc(a.title)}</b>
         <small>${fmtDate(a.date)} · ${c.total}문제${a.closed ? '<span class="tag closed">마감</span>' : ''}${c.none && !a.closed ? ` · 안 낸 문제 ${c.none}` : ''}</small></span>
         <span class="prog"><b>${c.ok}</b> / ${c.total}<span class="bar"><i style="width:${pct}%"></i></span></span></button></li>`;
     }).join('')}</ul>` : '<div class="empty">아직 받은 숙제가 없어요</div>');
-    markRead();
     return;
   }
   const a = S.home.assignments.find(x => x.id === S.open);
@@ -636,7 +707,7 @@ function render() {
       : i.status === 'pending' ? `<span class="mark">확인 중</span><small>선생님</small>` : '';
     return `<div class="q ${i.status}"><span class="no">${i.no}</span>${input}<span class="st">${st}</span></div>`;
   }).join('');
-  app.innerHTML = head.replace('<h1></h1>', `<h1><button class="linkbtn" data-act="back" type="button" style="font-size:16px">숙제 목록</button></h1>`)
+  app.innerHTML = head
     + `<h2 class="bt">${esc(a.title)}</h2>
     <div class="summary"><div><small>정답</small><b style="color:var(--ok)">${c.ok}</b></div><div><small>틀림</small><b style="color:var(--no)">${c.wrong}</b></div>
     <div><small>안 냄</small><b>${c.none}</b></div>${c.wait ? `<div><small>확인 중</small><b style="color:var(--wait)">${c.wait}</b></div>` : ''}</div>
@@ -694,11 +765,12 @@ async function submit() {
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.open) { S.open = t.dataset.open; S.draft = {}; render(); window.scrollTo(0, 0); }
-  else if (t.dataset.act === 'back') { if (S.book) { if (!leaveOk()) return; S.book = null; } S.cat = null; S.open = null; render(); window.scrollTo(0, 0); }
-  else if (t.dataset.tab) { S.tab = t.dataset.tab; S.open = null; render(); }
+  else if (t.dataset.act === 'back') goBack();
+  else if (t.dataset.act === 'home') goHome();
+  else if (t.dataset.tab) { S.tab = t.dataset.tab; S.open = null; render(); window.scrollTo(0, 0); }
   else if (t.dataset.book) { if (!S.busy) openBook(t.dataset.book); }
   else if (t.dataset.act === 'install') install();
-  else if (t.dataset.act === 'howBack') { S.how = false; render(); window.scrollTo(0, 0); }
+  else if (t.dataset.act === 'howBack') goBack();
   else if (t.dataset.act === 'ext') location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.origin + location.pathname);
   else if (t.dataset.act === 'catalog') { if (!S.busy) openCatalog(); }
   else if (t.dataset.drop) { if (!S.busy) dropBook(t.dataset.drop); }
@@ -711,7 +783,7 @@ document.addEventListener('click', e => {
   else if (t.dataset.sec) { S.sec = Math.max(0, Math.min(S.toc.length - 1, S.sec + +t.dataset.sec)); render(); }
   else if (t.dataset.day) setDate(t.dataset.day);
   else if (t.dataset.ref) { const r = t.dataset.ref; S.picks.has(r) ? S.picks.delete(r) : S.picks.add(r); if (!S.say.trim()) S.after = false; render(); }
-  else if (t.dataset.act === 'logout') { if (!leaveOk()) return; if (S.home) pushOff(S.code); S.push = null; S.msgAll = false; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.cat = null; S.say = ''; S.drop = false; S.tab = 'wrong'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
+  else if (t.dataset.act === 'logout') { if (S.home && !confirm('로그아웃할까요?\n다시 들어오려면 이름과 비밀번호를 넣어야 해요.' + (S.push === 'on' ? '\n이 휴대폰의 쪽지 알림도 꺼져요.' : ''))) return; if (S.home) pushOff(S.code); S.push = null; S.msgAll = false; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.cat = null; S.say = ''; S.drop = false; S.tab = 'home'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
   else if (t.dataset.act === 'msgAll') { S.msgAll = true; render(); }
   else if (t.dataset.act === 'pushOn') { if (!S.busy) pushOn(); }
   else if (t.dataset.act === 'pushOff') { pushOff(S.code); toast('쪽지 알림을 껐어요.'); render(); }
