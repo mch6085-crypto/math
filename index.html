@@ -182,6 +182,10 @@
   .inst .linkbtn { padding-left: 0; }
   .how { margin: 14px 0 22px; padding: 0 0 0 22px; font-size: 17px; line-height: 1.7; }
   .how li { margin-bottom: 8px; }
+  .msgs .left { color: var(--red); font-weight: 600; } .msgs ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .msgs li { padding: 12px 2px; border-bottom: 1px solid var(--line); } .msgs li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .msgs li small { color: var(--sub); }
+  .msgs li .re { color: var(--sub); font-size: 14px; margin-bottom: 4px; } .msgs .linkbtn { padding-left: 0; }
+  .alarm { margin: 10px 0 0; font-size: 14px; color: var(--sub); } .alarm .line { margin-top: 0; } .alarm .linkbtn { padding-left: 0; }
   .say { margin-top: 34px; }
   .say textarea { display: block; background: var(--bg); color: var(--ink); width: 100%; box-sizing: border-box; min-height: 84px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 3px; font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
   .say textarea:focus { outline: none; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
@@ -246,6 +250,7 @@ const Demo = (() => {
   const books = [{ id: 'b1', title: 'RPM 공통수학2 (시험용)' }, { id: 'b2', title: '올림포스 (시험용)' }];
   const more = [['c1', '개념원리 대수'], ['c2', '쎈 공통수학1'], ['c3', 'RPM 미적분1'], ['c4', '블랙라벨 중3-2'], ['c5', '미래엔 기하 교과서'], ['c6', '개념원리 확률과 통계'], ['c7', '수능특강 수학1 (2027)'], ['c8', '올림포스 고난도 공통수학2']].map(([id, title]) => ({ id, title }));
   const notes = [];
+  const msgs = [{ id: 2, text: '이번 주 숙제 잘했어. 명제 12번은 다음 시간에 같이 보자.', at: new Date().toISOString(), read: false, re: '명제 12번 모르겠어요' }, { id: 1, text: '토요일은 3시에 시작해요.', at: new Date(Date.now() - 864e5 * 2).toISOString(), read: true, re: null }];
   const wlist = () => wr.slice().sort((a, b) => b.date.localeCompare(a.date));
   const subs = JSON.parse(sessionStorage.getItem('hk-demo-subs') || '[]');
   const save = () => sessionStorage.setItem('hk-demo-subs', JSON.stringify(subs));
@@ -261,7 +266,7 @@ const Demo = (() => {
     hk_student_home({ p_code }) {
       if (p_code === 'WAIT') return { pending: true };
       if (p_code !== 'TEST01') return null;
-      return { name: '시험학생', maxAttempts: 3, books, notes, wrongs: wlist(), assignments: A.map(a => ({ ...a, items: state(a) })) };
+      return { name: '시험학생', maxAttempts: 3, books, notes, msgs: msgs.map(m => ({ ...m })), pushKey: 'demo', wrongs: wlist(), assignments: A.map(a => ({ ...a, items: state(a) })) };
     },
     hk_submit({ p_assignment, p_answers }) {
       const a = A.find(x => x.id === p_assignment);
@@ -279,6 +284,8 @@ const Demo = (() => {
     hk_catalog() { return more.filter(m => !books.some(b => b.id === m.id)); },
     hk_book_remove({ p_book }) { const i = books.findIndex(b => b.id === p_book && b.mine); if (i < 0) throw new Error('선생님이 넣은 교재는 뺄 수 없어요. 선생님께 말해 주세요'); books.splice(i, 1); wr.forEach(w => { if (w.book === p_book && w.status === 'new') w.status = 'rejected'; }); return { books, wrongs: wlist() }; },
     hk_book_add({ p_book }) { if (!books.some(b => b.id === p_book)) books.push({ ...more.find(m => m.id === p_book), mine: true }); return books; },
+    hk_msg_read({ p_ids }) { msgs.forEach(m => { if (p_ids.includes(m.id)) m.read = true; }); return p_ids.length; },
+    hk_push_on() { return true; }, hk_push_off() { return true; },
     hk_note_add({ p_text }) { notes.unshift({ text: p_text, at: new Date().toISOString(), seen: false }); return notes.slice(0, 10); },
     hk_wrong_save({ p_book, p_date, p_refs }) {
       for (let i = wr.length - 1; i >= 0; i--) if (wr[i].book === p_book && wr[i].date === p_date && wr[i].status === 'new' && !p_refs.includes(wr[i].ref)) wr.splice(i, 1);
@@ -445,6 +452,83 @@ async function dropBook(id) {
   catch (e) { toast('빼지 못했어요: ' + e.message); }
   S.busy = false; render();
 }
+// ── 선생님 쪽지 ──
+const msgBox = () => {
+  const l = S.home.msgs || [], nw = l.filter(m => !m.read).length, show = S.msgAll ? l : l.slice(0, Math.max(3, nw));
+  return (l.length ? `<section class="msgs"><h2 class="cap">선생님 쪽지${nw ? ` <b class="left">새 쪽지 ${nw}</b>` : ''}</h2><ul>${show.map(m => {
+    const d = new Date(m.at);
+    return `<li>${m.re ? `<p class="re">내가 한 말: ${esc(m.re)}</p>` : ''}<p>${esc(m.text)}</p><small>${d.getMonth() + 1}/${d.getDate()}${m.read ? '' : ' · <b class="left">새 쪽지</b>'}</small></li>`;
+  }).join('')}</ul>${l.length > show.length ? '<button class="linkbtn" type="button" data-act="msgAll">지난 쪽지 더 보기</button>' : ''}</section>` : '') + alarmBox();
+};
+// 화면에 보인 쪽지를 '읽음'으로. '새 쪽지' 표시는 다음에 불러올 때까지 남김
+async function markRead() {
+  const l = S.home && !document.hidden ? (S.home.msgs || []).filter(m => !m.read && !m.told) : [];
+  if (!l.length) return;
+  l.forEach(m => m.told = true);
+  try { await rpc('hk_msg_read', { p_code: S.code, p_ids: l.map(m => m.id) }); } catch (e) { l.forEach(m => m.told = false); }
+}
+// 알림을 눌러 돌아왔거나 화면을 다시 볼 때 새 쪽지를 받아 옴. 적던 것은 건드리지 않음
+let homeAt = 0;
+async function refresh() {
+  if (!S.home || !S.code || S.busy || document.hidden || Date.now() - homeAt < 3000) return;
+  homeAt = Date.now(); const code = S.code;
+  try {
+    const h = await rpc('hk_student_home', { p_code: code });
+    if (!h || h.pending || !S.home || S.code !== code || S.busy) return;
+    const had = (S.home.msgs || []).length ? S.home.msgs[0].id : 0;
+    if (S.book || S.open) S.home.msgs = h.msgs; else S.home = h;
+    if (!writing() && !S.open && !S.cat) render();
+    else if ((h.msgs || []).some(m => m.id > had)) toast('선생님 쪽지가 왔어요. 첫 화면에서 볼 수 있어요.');
+  } catch (e) { /* 다음에 */ }
+}
+document.addEventListener('visibilitychange', refresh);
+
+// ── 휴대폰 알림 ──
+const CAN_PUSH = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'hk-msg') { homeAt = 0; refresh(); } });
+const alarmBox = () => {
+  if (!S.home.pushKey) return '';
+  if (S.push === 'on') return '<p class="alarm">쪽지 알림 켜짐 <button class="linkbtn" type="button" data-act="pushOff" style="margin-left:8px">끄기</button></p>';
+  if (DEMO || (CAN_PUSH && Notification.permission !== 'denied')) return S.push === 'off' || DEMO ? '<p class="alarm"><button class="line" type="button" data-act="pushOn">쪽지 알림 켜기</button></p>' : '';
+  if (CAN_PUSH) return '<p class="alarm">알림이 막혀 있어요. 휴대폰 설정에서 이 앱(또는 인터넷 앱)의 알림을 허용해 주세요.</p>';
+  if (!APP && (IOS || KAKAO)) return '<p class="alarm">쪽지 알림을 받으려면 홈 화면에 추가한 앱으로 열어야 해요. <button class="linkbtn" type="button" data-act="install">추가하는 방법</button></p>';
+  return '';
+};
+const keyBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+// 들어올 때마다: 이미 켠 휴대폰이면 주소를 다시 알려 줌(주소가 바뀌었을 수 있음)
+async function pushSync() {
+  if (DEMO || !CAN_PUSH || !S.home.pushKey) return;
+  const code = S.code; let on = false;
+  try {
+    const sub = await (await navigator.serviceWorker.register('sw.js')).pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted' && S.code === code) on = await rpc('hk_push_on', { p_code: code, p_endpoint: sub.endpoint });
+  } catch (e) { /* 꺼진 것으로 보고 단추를 보임 */ }
+  S.push = on ? 'on' : 'off';
+  if (S.home && !writing() && !S.open && !S.cat) render();
+}
+async function pushOn() {
+  if (DEMO) { S.push = 'on'; toast('쪽지 알림을 켰어요.'); return render(); }
+  const ask = Notification.requestPermission();   // 아이폰은 누른 바로 그때 물어야 함
+  S.busy = true;
+  try {
+    if (await ask !== 'granted') throw new Error('알림을 허용해야 받을 수 있어요');
+    await navigator.serviceWorker.register('sw.js');
+    const pm = (await navigator.serviceWorker.ready).pushManager, opt = { userVisibleOnly: true, applicationServerKey: keyBytes(S.home.pushKey) };
+    const sub = await pm.subscribe(opt).catch(async e => { const old = await pm.getSubscription(); if (!old) throw e; await old.unsubscribe(); return pm.subscribe(opt); });
+    await rpc('hk_push_on', { p_code: S.code, p_endpoint: sub.endpoint });
+    S.push = 'on'; toast('쪽지 알림을 켰어요.');
+  } catch (e) { toast('알림을 켜지 못했어요: ' + e.message); }
+  S.busy = false; render();
+}
+async function pushOff(code) {
+  S.push = 'off';
+  if (DEMO || !CAN_PUSH) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { await sub.unsubscribe(); await rpc('hk_push_off', { p_code: code, p_endpoint: sub.endpoint }); }
+  } catch (e) { /* 휴대폰에서 이미 껐으면 서버는 다음에 보낼 때 저절로 지움 */ }
+}
+
 // ── 하고 싶은 말 ──
 async function sendSay() {
   const text = S.say.trim(); if (!text) return;
@@ -470,7 +554,7 @@ const sayAfter = () => `<section class="say"><p>저장했어요. 선생님께 �
 function renderWrongHome(head, tabs) {
   const books = S.home.books || [], groups = new Map(), can = !!S.home.notes; // 서버가 예전 것이면 교재 추가·말 남기기를 숨김
   (S.home.wrongs || []).forEach(w => { const k = w.date + '|' + w.book; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); });
-  $('#app').innerHTML = head.replace('<h1></h1>', `<h1><span class="mini">${logoSvg('')}</span></h1>`) + tabs
+  $('#app').innerHTML = head.replace('<h1></h1>', `<h1><span class="mini">${logoSvg('')}</span></h1>`) + tabs + msgBox()
     + (books.length ? `<h2 class="cap">교재</h2><ul class="alist">${books.map(b => {
         const n = (S.home.wrongs || []).filter(w => w.book === b.id && w.status !== 'rejected').length;
         if (S.drop) return `<li><div class="aitem"><span class="t"><b>${esc(b.title)}</b></span>${b.mine ? `<button class="dropb" type="button" data-drop="${esc(b.id)}" aria-label="${esc(b.title)} 빼기">빼기</button>` : '<small class="tb">선생님이 넣음</small>'}</div></li>`;
@@ -482,6 +566,7 @@ function renderWrongHome(head, tabs) {
         return `<div class="r"><span>${g[0].date.slice(5).split('-').map(Number).join('/')}</span><b>${esc(g[0].title)}</b><small>${st[1]}</small><p>${g.map(w => `<span class="${w.status === 'rejected' ? 'out' : ''}">${esc(w.label)}</span>`).join(', ')}</p></div>`;
       }).join('')}</div></section>` : '')
     + sayBox() + instLink();
+  markRead();
 }
 
 function render() {
@@ -516,12 +601,13 @@ function render() {
   if (S.tab === 'wrong' || !S.home.assignments.length) return S.book ? renderBook(head) : S.cat ? renderCatalog(head) : renderWrongHome(head, tabs);
   if (!S.open) {
     const list = S.home.assignments;
-    app.innerHTML = head.replace('<h1></h1>', '<h1>내 숙제</h1>') + tabs + (list.length ? `<ul class="alist">${list.map(a => {
+    app.innerHTML = head.replace('<h1></h1>', '<h1>내 숙제</h1>') + tabs + msgBox() + (list.length ? `<ul class="alist">${list.map(a => {
       const c = counts(a.items), pct = c.total ? Math.round(c.ok / c.total * 100) : 0;
       return `<li><button class="aitem" data-open="${esc(a.id)}" type="button"><span class="t"><b>${esc(a.title)}</b>
         <small>${fmtDate(a.date)} · ${c.total}문제${a.closed ? '<span class="tag closed">마감</span>' : ''}${c.none && !a.closed ? ` · 안 낸 문제 ${c.none}` : ''}</small></span>
         <span class="prog"><b>${c.ok}</b> / ${c.total}<span class="bar"><i style="width:${pct}%"></i></span></span></button></li>`;
     }).join('')}</ul>` : '<div class="empty">아직 받은 숙제가 없어요</div>');
+    markRead();
     return;
   }
   const a = S.home.assignments.find(x => x.id === S.open);
@@ -582,7 +668,7 @@ async function enter(code) {
   try {
     const home = await rpc('hk_student_home', { p_code: code });
     S.offline = ''; S.wait = !!(home && home.pending);
-    if (home && !home.pending) S.home = home;
+    if (home && !home.pending) { S.home = home; homeAt = Date.now(); pushSync(); }
     else if (!home) { localStorage.removeItem(CODE_KEY); S.code = ''; S.msg = '다시 로그인해 주세요. 안 되면 선생님께 말해 주세요.'; }
     else if (S.asked) toast('아직 승인 전이에요');
   } catch (e) { S.offline = '인터넷 연결을 확인하고 다시 눌러 주세요.'; }
@@ -625,7 +711,10 @@ document.addEventListener('click', e => {
   else if (t.dataset.sec) { S.sec = Math.max(0, Math.min(S.toc.length - 1, S.sec + +t.dataset.sec)); render(); }
   else if (t.dataset.day) setDate(t.dataset.day);
   else if (t.dataset.ref) { const r = t.dataset.ref; S.picks.has(r) ? S.picks.delete(r) : S.picks.add(r); if (!S.say.trim()) S.after = false; render(); }
-  else if (t.dataset.act === 'logout') { if (!leaveOk()) return; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.cat = null; S.say = ''; S.drop = false; S.tab = 'wrong'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
+  else if (t.dataset.act === 'logout') { if (!leaveOk()) return; if (S.home) pushOff(S.code); S.push = null; S.msgAll = false; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.cat = null; S.say = ''; S.drop = false; S.tab = 'wrong'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
+  else if (t.dataset.act === 'msgAll') { S.msgAll = true; render(); }
+  else if (t.dataset.act === 'pushOn') { if (!S.busy) pushOn(); }
+  else if (t.dataset.act === 'pushOff') { pushOff(S.code); toast('쪽지 알림을 껐어요.'); render(); }
   else if (t.dataset.act === 'recheck') { S.asked = true; enter(S.code); }
   else if (t.dataset.auth) { S.name = $('#nameIn').value.trim(); S.auth = t.dataset.auth; S.msg = ''; render(); }
   else if (t.dataset.pick) { const no = +t.dataset.pick; S.draft[no] = S.draft[no] === t.dataset.v ? '' : t.dataset.v; render(); }
