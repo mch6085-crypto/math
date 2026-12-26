@@ -190,7 +190,7 @@
   .msgs li .re { color: var(--sub); font-size: 14px; margin-bottom: 4px; } .msgs .linkbtn { padding-left: 0; }
   .alarm .on { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--edge); border-radius: 3px; padding: 4px 14px; color: var(--ink); font-size: 16px; } .alarm .on b { font-weight: 600; }
   dialog.tell { width: min(320px, calc(100vw - 40px)); border: 1px solid var(--edge); border-radius: 6px; padding: 22px 20px 20px; background: var(--bg); color: var(--ink); }
-  dialog.tell::backdrop { background: rgba(0, 0, 0, .5); } dialog.tell h2 { margin: 0 0 10px; font-size: 21px; } dialog.tell p { margin: 0 0 8px; font-size: 16px; } dialog.tell small { color: var(--sub); overflow-wrap: anywhere; }
+  dialog.tell::backdrop { background: rgba(0, 0, 0, .5); } dialog.tell h2 { margin: 0 0 10px; font-size: 21px; } dialog.tell p { margin: 0 0 8px; font-size: 16px; } .alarm small { display: block; margin-top: 6px; } dialog.tell .line { margin-top: 0; } dialog.tell small { color: var(--sub); overflow-wrap: anywhere; }
   .alarm .left { color: var(--red); font-weight: 600; } .alarm { margin: 10px 0 0; font-size: 14px; color: var(--sub); } .alarm .line { margin-top: 0; } .alarm .linkbtn { padding-left: 0; }
   .say { margin-top: 34px; }
   .say textarea { display: block; background: var(--bg); color: var(--ink); width: 100%; box-sizing: border-box; min-height: 84px; padding: 10px 12px; border: 1px solid var(--edge); border-radius: 3px; font: inherit; font-size: 16px; line-height: 1.5; resize: vertical; }
@@ -464,7 +464,7 @@ const msgBox = () => {
   return (l.length ? `<section class="msgs"><h2 class="cap">선생님 쪽지${nw ? ` <b class="left">새 쪽지 ${nw}</b>` : ''}</h2><ul>${show.map(m => {
     const d = new Date(m.at);
     return `<li>${m.re ? `<p class="re">내가 한 말: ${esc(m.re)}</p>` : ''}<p>${esc(m.text)}</p><small>${d.getMonth() + 1}/${d.getDate()}${m.read ? '' : ' · <b class="left">새 쪽지</b>'}</small></li>`;
-  }).join('')}</ul>${l.length > show.length ? '<button class="linkbtn" type="button" data-act="msgAll">지난 쪽지 더 보기</button>' : ''}</section>` : '') + alarmBox();
+  }).join('')}</ul>${l.length > show.length ? '<button class="linkbtn" type="button" data-act="msgAll">지난 쪽지 더 보기</button>' : ''}</section>` : '') + '<div id="alarm">' + alarmBox() + '</div>';
 };
 // 화면에 보인 쪽지를 '읽음'으로. '새 쪽지' 표시는 다음에 불러올 때까지 남김
 async function markRead() {
@@ -496,7 +496,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 const alarmBox = () => {
   if (!S.home.pushKey) return '';
   if (S.push === 'on') return '<div class="alarm"><div class="on"><b>✓ 쪽지 알림 켜짐</b><button class="linkbtn" type="button" data-act="pushOff">끄기</button></div></div>';
-  if (S.busy && S.pushing) return '<p class="alarm"><button class="line" type="button" disabled>켜는 중… 잠깐만 기다려 주세요</button></p>';
+  if (S.pushing) return `<p class="alarm" role="status"><button class="line" type="button" disabled>켜는 중…</button><small>${esc(S.pushStep || '')}</small></p>`;
   if (DEMO || (CAN_PUSH && Notification.permission !== 'denied')) return S.push === 'off' || DEMO ? '<p class="alarm"><button class="line" type="button" data-act="pushOn">쪽지 알림 켜기</button></p>' + (S.pushErr ? `<p class="alarm" role="alert"><b class="left">아직 안 켜졌어요.</b> 다시 눌러 보고, 그래도 안 되면 이 화면을 찍어 선생님께 보내 주세요.<br><small>${esc(S.pushErr)}</small></p>` : '') : '';
   if (CAN_PUSH) return '<p class="alarm">알림이 막혀 있어요. 휴대폰 설정에서 이 앱(또는 인터넷 앱)의 알림을 허용해 주세요.</p>';
   if (!APP && (IOS || KAKAO)) return '<p class="alarm">쪽지 알림을 받으려면 홈 화면에 추가한 앱으로 열어야 해요. <button class="linkbtn" type="button" data-act="install">추가하는 방법</button></p>';
@@ -504,18 +504,32 @@ const alarmBox = () => {
 };
 const keyBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const PUSH_OFF = 'hk-push-off';   // 학생이 직접 껐음 (저절로 다시 켜지 않게)
-const inTime = (p, name) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(name + ' 단계에서 멈췄어요')), 15000))]);
+const drawAlarm = () => { const e = $('#alarm'); if (e && S.home) e.innerHTML = alarmBox(); };   // 적던 글은 그대로 두고 알림 칸만 다시 그림
+// 한 단계씩: 이름을 화면에 보이고, 정한 시간 안에 휴대폰이 대답하지 않으면 멈춤
+function step(name, sec, run) {
+  S.pushStep = name; drawAlarm(); let t;
+  return Promise.race([run(), new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(`'${name}'에서 휴대폰이 대답하지 않아요`), { slow: true })), sec * 1000); })]).finally(() => clearTimeout(t));
+}
 // 휴대폰에서 알림 주소를 받아 저장소에 등록. 알림 허용이 된 다음에만 부름
 async function subscribe(code) {
-  await inTime(navigator.serviceWorker.register('sw.js'), '알림 준비');
-  const pm = (await inTime(navigator.serviceWorker.ready, '알림 준비')).pushManager, opt = { userVisibleOnly: true, applicationServerKey: keyBytes(S.home.pushKey) };
-  const get = () => inTime(pm.subscribe(opt), '알림 주소 받기');
-  let sub = await pm.getSubscription();
-  if (!sub) sub = await get().catch(async () => {   // 알림 서버가 잠깐 안 될 때가 있어 한 번 더
-    const old = await pm.getSubscription(); if (old) await old.unsubscribe();
+  const reg = await step('알림 준비', 10, () => navigator.serviceWorker.register('sw.js'));
+  await step('알림 준비', 10, async () => { while (!reg.active) await new Promise(r => setTimeout(r, 100)); });
+  const pm = reg.pushManager, opt = { userVisibleOnly: true, applicationServerKey: keyBytes(S.home.pushKey) };
+  const get = () => step('알림 주소 받기', 20, () => pm.subscribe(opt));
+  const old = () => step('알림 주소 확인', 6, () => pm.getSubscription());
+  let sub = await old();
+  if (!sub) sub = await get().catch(async e => {   // 바로 실패한 것만 한 번 더 (대답이 없던 것은 또 기다리지 않음)
+    if (e.slow) throw e;
+    const o = await old(); if (o) await step('알림 주소 확인', 6, () => o.unsubscribe());
     await new Promise(r => setTimeout(r, 1500)); return get();
   });
-  await rpc('hk_push_on', { p_code: code, p_endpoint: sub.endpoint });
+  await step('선생님께 등록', 15, () => rpc('hk_push_on', { p_code: code, p_endpoint: sub.endpoint }));
+}
+// 허용 묻기: 허용해도 대답이 안 오는 휴대폰이 있어 상태도 같이 살핌
+function askPermission() {
+  const now = () => Notification.permission, had = now();
+  const asked = had === 'default' ? Promise.resolve(Notification.requestPermission()) : Promise.resolve(had);
+  return step("휴대폰에 뜬 창에서 '허용'을 눌러 주세요", 30, () => Promise.race([asked, (async () => { while (now() === 'default') await new Promise(r => setTimeout(r, 300)); return now(); })()]));
 }
 // 켜졌는지 꼭 알게: '확인'을 눌러야 닫히는 창
 function tell(title, html) {
@@ -527,10 +541,11 @@ function tell(title, html) {
 const PUSH_TOLD = 'hk-push-told';
 async function tellOn() {
   localStorage.setItem(PUSH_TOLD, '1'); let test = false;
-  if (!DEMO) try { await (await navigator.serviceWorker.ready).showNotification('수학행', { body: '알림이 켜졌어요. 선생님 쪽지가 오면 이렇게 알려 줘요.', icon: 'icon-192.png', tag: 'hk-on' }); test = true; } catch (e) { /* 창으로만 알림 */ }
+  if (!DEMO) try { await (await navigator.serviceWorker.getRegistration()).showNotification('수학행', { body: '알림이 켜졌어요. 선생님 쪽지가 오면 이렇게 알려 줘요.', icon: 'icon-192.png', tag: 'hk-on' }); test = true; } catch (e) { /* 창으로만 알림 */ }
   tell('알림이 켜졌어요', '<p>선생님 쪽지가 오면 이 휴대폰으로 알려 줘요.</p>' + (test ? '<p>방금 시험 알림을 하나 보냈어요. <b>안 보이면</b> 휴대폰 설정에서 이 앱(또는 인터넷 앱)의 알림을 켜 주세요.</p>' : ''));
 }
-const tellFail = () => tell('아직 안 켜졌어요', (CAN_PUSH && Notification.permission === 'denied' && !DEMO ? '<p>이 휴대폰에서 알림이 막혀 있어요. 휴대폰 설정에서 이 앱(또는 인터넷 앱)의 알림을 허용한 다음 다시 열어 주세요.</p>' : '<p>한 번 더 눌러 보세요. 그래도 안 되면 이 화면을 찍어 선생님께 보내 주세요.</p>') + `<p><small>${esc(S.pushErr)}</small></p>`);
+const CHROME = AND && /SamsungBrowser/i.test(UA) ? '<p>삼성 인터넷에서 안 되면 <b>크롬</b>으로 열어 켤 수 있어요. 크롬에서는 한 번 다시 로그인해야 해요.</p><p><button class="line" type="button" data-act="chrome">크롬으로 열기</button></p>' : '';
+const tellFail = () => tell('아직 안 켜졌어요', (CAN_PUSH && Notification.permission === 'denied' && !DEMO ? '<p>이 휴대폰에서 알림이 막혀 있어요. 휴대폰 설정에서 이 앱(또는 인터넷 앱)의 알림을 허용한 다음 다시 열어 주세요.</p>' : '<p>한 번 더 눌러 보세요. 그래도 안 되면 이 화면을 찍어 선생님께 보내 주세요.</p>') + CHROME + `<p><small>${esc(S.pushErr)}</small></p>`);
 const pushWhy = e => (e.name && e.name !== 'Error' ? e.name + ': ' : '') + e.message;
 // 들어올 때와 화면을 다시 볼 때: 알림이 허용돼 있으면 등록까지 마침(주소가 바뀌었거나, 허용만 되고 등록이 안 된 휴대폰)
 async function pushSync() {
@@ -541,23 +556,24 @@ async function pushSync() {
   }
   S.pushing = false;
   if (S.code !== code) return;
-  S.push = on ? 'on' : 'off';
-  if (S.home && !writing() && !S.open && !S.cat) { render(); if (on && !document.hidden && !localStorage.getItem(PUSH_TOLD)) tellOn(); }   // 저절로 등록된 휴대폰에도 한 번은 알려 줌
+  S.push = on ? 'on' : 'off'; drawAlarm();
+  if (S.home && !writing() && !S.open && !S.cat) { if (on && !document.hidden && !localStorage.getItem(PUSH_TOLD)) tellOn(); }   // 저절로 등록된 휴대폰에도 한 번은 알려 줌
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !S.busy && S.push !== 'on') pushSync(); });
 async function pushOn() {
+  if (S.pushing) return;
   if (DEMO) { S.push = 'on'; render(); return tellOn(); }
-  const ask = Notification.requestPermission();   // 아이폰은 누른 바로 그때 물어야 함
-  S.busy = S.pushing = true; S.pushErr = ''; render();
+  const code = S.code; S.pushing = true; S.pushErr = '';   // S.busy는 안 씀: 켜는 동안에도 다른 메뉴는 눌러짐
   try {
-    const got = await ask;
+    const got = await askPermission();                      // 아이폰은 누른 바로 그때 물어야 해서 맨 먼저
     if (got !== 'granted') throw new Error(got === 'denied' ? '알림이 막혀 있어요' : '알림을 허용해야 받을 수 있어요');
     localStorage.removeItem(PUSH_OFF);
-    await subscribe(S.code);
-    S.push = 'on';
+    await subscribe(code);
+    if (S.code === code) S.push = 'on';
   } catch (e) { S.pushErr = pushWhy(e); }
-  S.busy = S.pushing = false; render();
-  if (S.push === 'on') tellOn(); else tellFail();
+  S.pushing = false;
+  if (S.code !== code || !S.home) return;
+  drawAlarm(); if (S.push === 'on') tellOn(); else tellFail();
 }
 async function pushOff(code) {
   S.push = 'off'; S.pushErr = '';
@@ -785,7 +801,8 @@ document.addEventListener('click', e => {
   else if (t.dataset.ref) { const r = t.dataset.ref; S.picks.has(r) ? S.picks.delete(r) : S.picks.add(r); if (!S.say.trim()) S.after = false; render(); }
   else if (t.dataset.act === 'logout') { if (S.home && !confirm('로그아웃할까요?\n다시 들어오려면 이름과 비밀번호를 넣어야 해요.' + (S.push === 'on' ? '\n이 휴대폰의 쪽지 알림도 꺼져요.' : ''))) return; if (S.home) pushOff(S.code); S.push = null; S.msgAll = false; localStorage.removeItem(CODE_KEY); S.code = ''; S.home = null; S.open = null; S.book = null; S.cat = null; S.say = ''; S.drop = false; S.tab = 'home'; S.wait = false; S.offline = ''; S.msg = ''; S.auth = 'in'; render(); }
   else if (t.dataset.act === 'msgAll') { S.msgAll = true; render(); }
-  else if (t.dataset.act === 'pushOn') { if (!S.busy) pushOn(); }
+  else if (t.dataset.act === 'chrome') location.href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;end';
+  else if (t.dataset.act === 'pushOn') pushOn();
   else if (t.dataset.act === 'pushOff') { pushOff(S.code); toast('쪽지 알림을 껐어요.'); render(); }
   else if (t.dataset.act === 'recheck') { S.asked = true; enter(S.code); }
   else if (t.dataset.auth) { S.name = $('#nameIn').value.trim(); S.auth = t.dataset.auth; S.msg = ''; render(); }
