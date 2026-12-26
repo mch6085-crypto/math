@@ -155,7 +155,7 @@
   .nw { position: absolute; top: 3px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: #d0021b; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
   dialog.tell .new { max-height: 50vh; overflow: auto; margin-bottom: 4px; } dialog.tell .new p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; } dialog.tell .new > div { padding: 10px 0; border-top: 1px solid var(--line); } dialog.tell .new .re { color: var(--sub); font-size: 14px; }
   .menu { margin-top: 18px; } .menu .aitem { padding: 19px 2px; } .menu .aitem .t b { font-size: 19px; } .menu .go { color: var(--faint); font-size: 22px; line-height: 1; }
-  .bye { margin-top: 30px; } .bye .linkbtn { padding-left: 0; color: var(--sub); }
+  .bye { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 30px; } .bye .linkbtn { padding-left: 0; padding-right: 0; color: var(--sub); } .bye .alarm { margin: 0; } .bye > .linkbtn { flex: none; margin-left: auto; }
   .cap { font-size: 14px; font-weight: 400; color: var(--sub); margin: 18px 0 6px; }
   .aitem { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin: 0; padding: 15px 2px; background: none; }
   .aitem .t b { white-space: normal; font-weight: 600; font-size: 17px; }
@@ -165,9 +165,13 @@
 
   .hist h2 { font-size: 14px; font-weight: 400; color: var(--sub); margin: 34px 0 6px; }
   .hist .list { border-top: 1px solid var(--line); }
-  .hist .r { display: grid; grid-template-columns: 52px 1fr auto; gap: 0 10px; padding: 11px 2px; border-bottom: 1px solid var(--line); font-size: 15px; }
-  .hist .r b { font-weight: 600; }
-  .hist .r p { grid-column: 2 / -1; margin: 2px 0 0; color: var(--mid); }
+  .hist summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 2px; border-bottom: 1px solid var(--line); font-size: 15px; cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+  .hist summary::-webkit-details-marker { display: none; } .hist summary:active { background: var(--press); }
+  .hist summary span { flex: none; width: 42px; color: var(--sub); } .hist summary b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hist summary small { flex: none; }
+  .hist summary i { flex: none; font-style: normal; font-size: 20px; line-height: 1; color: var(--faint); transform: rotate(90deg); } .hist details[open] > summary i { transform: rotate(-90deg); }
+  .hist details[open]:not(.older) > summary { border-bottom-color: transparent; } .hist details[open]:not(.older) > summary b { white-space: normal; }
+  .hist details p { margin: 0; padding: 0 2px 13px 54px; border-bottom: 1px solid var(--line); color: var(--mid); font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+  .hist .older > summary { border-bottom: 0; color: var(--sub); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; } .hist .older[open] > summary { display: none; }
 
   .bt { font-size: 19px; margin: 18px 0 12px; }
   .days { margin-bottom: 8px; }
@@ -196,7 +200,7 @@
   .msgs .left { color: var(--red); font-weight: 600; } .msgs ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
   .msgs li { padding: 12px 2px; border-bottom: 1px solid var(--line); } .msgs li p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .msgs li small { color: var(--sub); }
   .msgs li .re { color: var(--sub); font-size: 14px; margin-bottom: 4px; } .msgs .linkbtn { padding-left: 0; }
-  .alarm .on { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--edge); border-radius: 3px; padding: 4px 14px; color: var(--ink); font-size: 16px; } .alarm .on b { font-weight: 600; }
+  .alarm .linkbtn { margin-left: 0; }
   dialog.tell { width: min(320px, calc(100vw - 40px)); border: 1px solid var(--edge); border-radius: 6px; padding: 22px 20px 20px; background: var(--bg); color: var(--ink); }
   dialog.tell::backdrop { background: rgba(0, 0, 0, .5); } dialog.tell h2 { margin: 0 0 10px; font-size: 21px; } dialog.tell p { margin: 0 0 8px; font-size: 16px; } .alarm small { display: block; margin-top: 6px; } dialog.tell .line { margin-top: 0; } dialog.tell small { color: var(--sub); overflow-wrap: anywhere; }
   .alarm .left { color: var(--red); font-weight: 600; } .alarm { margin: 10px 0 0; font-size: 14px; color: var(--sub); } .alarm .line { margin-top: 0; } .alarm .linkbtn { padding-left: 0; }
@@ -518,11 +522,11 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('mess
 const alarmBox = () => {
   if (!S.home.pushKey) return '';
   const home = S.tab === 'home';
-  if (S.push === 'on') return home ? '' : '<div class="alarm"><div class="on"><b>✓ 쪽지 알림 켜짐</b><button class="linkbtn" type="button" data-act="pushOff">끄기</button></div></div>';
-  if (S.pushing) return `<p class="alarm" role="status"><button class="line" type="button" disabled>켜는 중…</button><small>${esc(S.pushStep || '')}</small></p>`;
-  if (DEMO || (CAN_PUSH && Notification.permission !== 'denied')) return S.push === 'off' || DEMO ? '<p class="alarm"><button class="line" type="button" data-act="pushOn">쪽지 알림 켜기</button></p>' + (S.pushErr && !home ? `<p class="alarm"><small>${esc(S.pushErr)}</small></p>` : '') : '';
+  if (S.push === 'on') return home ? '' : '<div class="alarm">✓ 쪽지 알림 켜짐 <button class="linkbtn" type="button" data-act="pushOff">끄기</button></div>';
+  if (S.pushing) return `<p class="alarm" role="status">켜는 중… <small>${esc(S.pushStep || '')}</small></p>`;
+  if (DEMO || (CAN_PUSH && Notification.permission !== 'denied')) return S.push === 'off' || DEMO ? '<p class="alarm"><button class="linkbtn" type="button" data-act="pushOn">쪽지 알림 켜기</button></p>' + (S.pushErr && !home ? `<p class="alarm"><small>${esc(S.pushErr)}</small></p>` : '') : '';
   if (CAN_PUSH) return home ? '' : '<p class="alarm">이 휴대폰에서는 알림이 꺼져 있어요. 쪽지는 여기서 볼 수 있어요.</p>';
-  if (!APP && (IOS || KAKAO)) return '<p class="alarm">쪽지 알림을 받으려면 홈 화면에 추가한 앱으로 열어야 해요. <button class="linkbtn" type="button" data-act="install">추가하는 방법</button></p>';
+  if (!home && !APP && (IOS || KAKAO)) return '<p class="alarm">쪽지 알림을 받으려면 홈 화면에 추가한 앱으로 열어야 해요. <button class="linkbtn" type="button" data-act="install">추가하는 방법</button></p>';
   return '';
 };
 const keyBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -637,9 +641,17 @@ function renderHome() {
   const menu = [['wrong', '오답 기록', '틀린 번호 적기', ''], ...(hw.length ? [['hw', '숙제', '답 넣고 채점하기', left ? '안 낸 숙제 ' + left : '']] : [])];
   $('#app').innerHTML = `<header class="top"><h1><span class="mini">${logoSvg('')}</span></h1><span class="who">${esc(S.home.name)}</span>${mailBtn()}</header>`
     + `<ul class="alist menu">${menu.map(([k, t, d, n]) => `<li><button class="aitem" type="button" data-tab="${k}"><span class="t"><b>${t}</b><small>${d}</small></span>${n ? `<span class="n">${n}</span>` : ''}<span class="go" aria-hidden="true">›</span></button></li>`).join('')}</ul>`
-    + '<div id="alarm">' + alarmBox() + '</div>' + sayBox() + instLink() + '<div class="bye"><button class="linkbtn" type="button" data-act="logout">로그아웃</button></div>';
+    + sayBox() + instLink() + '<div class="bye"><div id="alarm">' + alarmBox() + '</div><button class="linkbtn" type="button" data-act="logout">로그아웃</button></div>';
   popMsgs();
 }
+// 보낸 오답: 한 줄씩만 보이고 누르면 번호가 펼쳐짐. 최근 5개 아래는 '더 보기'로 묶음
+const sentOpen = new Set();   // 펼쳐 둔 줄 (다시 그려도 그대로)
+document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.sent; if (k) sentOpen[e.target.open ? 'add' : 'delete'](k); }, true);
+const sentRow = ([k, g]) => {
+  const st = g.some(w => w.status === 'new') ? '보냄' : g.some(w => w.status === 'taken') ? '확인함' : '뺌', n = g.filter(w => w.status !== 'rejected').length;
+  return `<details data-sent="${esc(k)}" ${sentOpen.has(k) ? 'open' : ''}><summary><span>${g[0].date.slice(5).split('-').map(Number).join('/')}</span><b>${esc(g[0].title)}</b><small>${n ? n + '문제 · ' : ''}${st}</small><i aria-hidden="true">›</i></summary><p>${g.map(w => `<span class="${w.status === 'rejected' ? 'out' : ''}">${esc(w.label)}</span>`).join(', ')}</p></details>`;
+};
+const sentList = l => l.slice(0, 5).map(sentRow).join('') + (l.length > 5 ? `<details class="older" data-sent="older" ${sentOpen.has('older') ? 'open' : ''}><summary>지난 오답 더 보기</summary>${l.slice(5).map(sentRow).join('')}</details>` : '');
 function renderWrongHome(head) {
   const books = S.home.books || [], groups = new Map(), can = !!S.home.notes; // 서버가 예전 것이면 교재 추가·말 남기기를 숨김
   (S.home.wrongs || []).forEach(w => { const k = w.date + '|' + w.book; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(w); });
@@ -650,10 +662,7 @@ function renderWrongHome(head) {
         return `<li><button class="aitem" data-book="${esc(b.id)}" type="button"><span class="t"><b>${esc(b.title)}</b></span>${n ? `<span class="n">오답 ${n}</span>` : ''}</button></li>`;
       }).join('')}</ul>` : `<div class="empty">${can ? '아직 교재가 없어요. 아래에서 쓰는 교재를 추가하세요.' : '아직 등록된 교재가 없어요. 선생님께 말해 주세요.'}</div>`)
     + (S.drop ? '<button class="line" type="button" data-act="dropEnd">다 뺐어요</button>' : can ? `<div class="bkbtn"><button class="line" type="button" data-act="catalog">교재 추가</button>${books.some(b => b.mine) ? '<button class="line" type="button" data-act="dropStart">교재 빼기</button>' : ''}</div>` : '')
-    + (groups.size ? `<section class="hist"><h2>보낸 오답</h2><div class="list">${[...groups.values()].slice(0, 20).map(g => {
-        const st = g.some(w => w.status === 'new') ? ['new', '보냄'] : g.some(w => w.status === 'taken') ? ['taken', '확인함'] : ['out2', '뺌'];
-        return `<div class="r"><span>${g[0].date.slice(5).split('-').map(Number).join('/')}</span><b>${esc(g[0].title)}</b><small>${st[1]}</small><p>${g.map(w => `<span class="${w.status === 'rejected' ? 'out' : ''}">${esc(w.label)}</span>`).join(', ')}</p></div>`;
-      }).join('')}</div></section>` : '');
+    + (groups.size ? `<section class="hist"><h2>보낸 오답</h2><div class="list">${sentList([...groups].slice(0, 20))}</div></section>` : '');
 }
 
 // ── 뒤로 · 홈 (휴대폰의 뒤로 버튼도 앱을 닫지 않고 한 화면씩 돌아감) ──
