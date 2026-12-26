@@ -145,10 +145,14 @@
   .tabs button[aria-selected="true"] { background: none; color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); }
   .tabs .left { color: var(--red); }
   .choices { flex-wrap: nowrap; gap: 3px; } .choices button { flex: 0 1 38px; min-width: 0; height: auto; aspect-ratio: 1; }
-  .navb { display: flex; gap: 8px; flex: 1; } .navb button { min-height: 42px; padding: 0 16px; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--ink); font-size: 16px; cursor: pointer; } .navb button:active { background: var(--press); }
+  .navb { display: flex; gap: 4px; flex: 1; margin-left: -10px; }
+  .ico { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ico svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ico:active { background: var(--press); } .ico:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .mailb { margin-right: -9px; }
   header.top .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mailb { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 42px; padding: 0 12px; border: 1px solid var(--edge); border-radius: 3px; background: var(--bg); color: var(--ink); font-size: 15px; cursor: pointer; }
-  .nw { display: inline-block; min-width: 20px; height: 20px; border-radius: 10px; background: #d0021b; color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+
+  .nw { position: absolute; top: 3px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: #d0021b; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--bg); }
   dialog.tell .new { max-height: 50vh; overflow: auto; margin-bottom: 4px; } dialog.tell .new p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; } dialog.tell .new > div { padding: 10px 0; border-top: 1px solid var(--line); } dialog.tell .new .re { color: var(--sub); font-size: 14px; }
   .menu { margin-top: 18px; } .menu .aitem { padding: 19px 2px; } .menu .aitem .t b { font-size: 19px; } .menu .go { color: var(--faint); font-size: 22px; line-height: 1; }
   .bye { margin-top: 30px; } .bye .linkbtn { padding-left: 0; color: var(--sub); }
@@ -464,7 +468,12 @@ async function dropBook(id) {
 }
 // ── 선생님 쪽지 ──
 const unread = () => ((S.home && S.home.msgs) || []).filter(m => !m.read && !m.told);
-const mailBtn = () => S.home.msgs ? `<button class="mailb" type="button" data-act="msgs" aria-label="선생님 쪽지${unread().length ? ', 새 쪽지 있음' : ''}">쪽지${unread().length ? '<b class="nw">N</b>' : ''}</button>` : '';
+const ICO = {
+  back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4.5M11 5l-7 7 7 7"/></svg>',
+  home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.2 12 3.5l9 7.7M5.5 9.3V20.5h4.7v-6h3.6v6h4.7V9.3"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.8" y="5" width="18.4" height="14" rx="1.8"/><path d="m3.4 6.4 8.6 6.8 8.6-6.8"/></svg>',
+};
+const mailBtn = () => S.home.msgs ? `<button class="ico mailb" type="button" data-act="msgs" aria-label="선생님 쪽지${unread().length ? ', 새 쪽지 있음' : ''}">${ICO.mail}${unread().length ? '<b class="nw">N</b>' : ''}</button>` : '';
 const drawMail = () => { const e = $('.mailb'); if (e && S.home) e.outerHTML = mailBtn(); };
 const msgDay = m => { const d = new Date(m.at); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const msgBody = m => (m.re ? `<p class="re">내가 한 말: ${esc(m.re)}</p>` : '') + `<p>${esc(m.text)}</p>`;
@@ -498,7 +507,7 @@ async function refresh() {
     drawMail();
     const quiet = writing() || S.open || S.cat || S.drop;
     if (!quiet) render();
-    if ((quiet || S.tab !== 'home') && (h.msgs || []).some(m => m.id > had)) toast('선생님 쪽지가 왔어요. 위에 있는 「쪽지」를 누르세요.');
+    if ((quiet || S.tab !== 'home') && (h.msgs || []).some(m => m.id > had)) toast('선생님 쪽지가 왔어요. 위에 있는 편지 그림을 누르세요.');
   } catch (e) { /* 다음에 */ }
 }
 document.addEventListener('visibilitychange', refresh);
@@ -701,7 +710,7 @@ function draw() {
     return;
   }
   if (S.tab === 'home') return renderHome();
-  const head = `<header class="top"><nav class="navb" aria-label="이동"><button type="button" data-act="back">‹ 뒤로</button><button type="button" data-act="home">홈</button></nav><span class="who">${esc(S.home.name)}</span>${mailBtn()}</header>`;
+  const head = `<header class="top"><nav class="navb" aria-label="이동"><button class="ico" type="button" data-act="back" aria-label="뒤로">${ICO.back}</button><button class="ico" type="button" data-act="home" aria-label="홈">${ICO.home}</button></nav><span class="who">${esc(S.home.name)}</span>${mailBtn()}</header>`;
   if (S.tab === 'msg') return renderMsgs(head);
   if (S.tab === 'wrong') return S.book ? renderBook(head) : S.cat ? renderCatalog(head) : renderWrongHome(head);
   if (!S.open) {
